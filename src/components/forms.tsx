@@ -1,6 +1,6 @@
 // Formularios reutilizados por varios módulos. Cada uno llama a una acción del store, que escribe en Supabase.
 // Si la base rechaza algo (reglas de rentas, km, permisos), el mensaje se muestra en el formulario.
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, type NewTire } from '../data/store'
 import { COLOR_HEX, SHOPS } from '../data/catalogs'
@@ -42,6 +42,24 @@ const NoVehicles = () => <p className="empty">Primero da de alta un coche en Flo
 
 const num = (s: string) => Number(s.replace(/[^\d.]/g, '')) || 0
 
+/**
+ * Monto en pesos con centavos. Guarda el texto tal como se escribe (si se guardara el número, "7557." perdería el punto
+ * y luego "04" daría 755704) y en iPad/iPhone abre el teclado con punto decimal.
+ */
+function MoneyInput({ value, onChange, placeholder }: { value?: number; onChange: (n: number) => void; placeholder?: string }) {
+  const [text, setText] = useState(value ? String(value) : '')
+  // Si el monto cambia desde fuera (no por lo que se escribe aquí), se muestra el nuevo.
+  useEffect(() => { if (num(text) !== (value ?? 0)) setText(value ? String(value) : '') }, [value])
+  return (
+    <input inputMode="decimal" value={text} placeholder={placeholder} onChange={(e) => {
+      // Solo dígitos y un punto, máximo dos decimales (las comas de miles se ignoran).
+      const t = e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').replace(/(\.\d{0,2}).*/, '$1')
+      setText(t)
+      onChange(num(t))
+    }} />
+  )
+}
+
 /** Coches para un Select: "C-14 · Kia K3" con las placas a la derecha (también se buscan por placas). */
 const vehicleOptions = (vs: Vehicle[]): Option[] => vs.map((x) => ({ value: x.id, label: carName(x), hint: x.plates }))
 
@@ -82,7 +100,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
             ...(v.status === 'rentado' ? [{ value: 'rentado' as const, label: 'Rentado' }] : []), ...(v.status === 'baja' ? [{ value: 'baja' as const, label: 'Dado de baja' }] : [])]} />
       </Field>
       {/* Solo con el permiso de finanzas: sin él, la base ni lo envía ni deja cambiarlo. */}
-      {seesPrice && <Field label="Precio de compra" hint="Para el cálculo inversión vs. generado"><input inputMode="numeric" value={v.purchasePrice || ''} onChange={(e) => set('purchasePrice', num(e.target.value))} /></Field>}
+      {seesPrice && <Field label="Precio de compra" hint="Para el cálculo inversión vs. generado"><MoneyInput value={v.purchasePrice} onChange={(n) => set('purchasePrice', n)} /></Field>}
       {vehicle?.status === 'rentado' && <p className="field-full muted small">La tarifa semanal no es del coche sino de su renta: se cambia en el Resumen del coche (Renta actual → Tarifa → Cambiar) o en Rentas.</p>}
       <Field label="Fecha de compra" hint={vehicle && !vehicle.purchaseDate ? <span className="warn">Sin capturar: Finanzas no puede ubicar la inversión</span> : undefined}><DatePicker label="Fecha de compra" value={v.purchaseDate} onChange={(d) => set('purchaseDate', d)} max={TODAY} clearable placeholder="Sin capturar" /></Field>
       <Field label="ID de equipo Orión" hint="Opcional"><input value={v.orionDeviceId ?? ''} onChange={(e) => set('orionDeviceId', e.target.value || undefined)} /></Field>
@@ -242,8 +260,8 @@ export function StartRentalForm({ vehicleId, driverId, onDone }: { vehicleId?: s
       <InsuranceWarning vehicleId={v?.id} />
       <Field label="Fecha de inicio"><DatePicker label="Fecha de inicio" value={f.startDate} onChange={(startDate) => setF({ ...f, startDate })} /></Field>
       {v ? <KmInput label="Km de entrega" vehicle={v} value={f.startKm} onChange={(startKm) => setF({ ...f, startKm })} /> : <Field label="Km de entrega"><input disabled /></Field>}
-      <Field label="Tarifa semanal (MXN)"><input inputMode="numeric" value={f.weeklyRate} onChange={(e) => setF({ ...f, weeklyRate: num(e.target.value) })} /></Field>
-      <Field label="Depósito (MXN)"><input inputMode="numeric" value={f.deposit} onChange={(e) => setF({ ...f, deposit: num(e.target.value) })} /></Field>
+      <Field label="Tarifa semanal (MXN)"><MoneyInput value={f.weeklyRate} onChange={(n) => setF({ ...f, weeklyRate: n })} /></Field>
+      <Field label="Depósito (MXN)"><MoneyInput value={f.deposit} onChange={(n) => setF({ ...f, deposit: n })} /></Field>
       {canInspect && <label className="check field-full"><input type="checkbox" checked={f.inspect} onChange={(e) => setF({ ...f, inspect: e.target.checked })} /> Hacer inspección de entrega con fotos al terminar</label>}
     </FormShell>
   )
@@ -312,7 +330,7 @@ export function PaymentForm({ rentalId, driverId, onDone }: { rentalId?: string;
       </Field>
       <Field label="Fecha"><DatePicker value={f.date} onChange={(date) => setF({ ...f, date })} /></Field>
       <Field label="Monto (MXN)">
-        <input inputMode="numeric" value={f.amount || ''} onChange={(e) => setF({ ...f, amount: num(e.target.value) })} placeholder={r ? String(r.weeklyRate) : ''} />
+        <MoneyInput value={f.amount} onChange={(n) => setF({ ...f, amount: n })} placeholder={r ? String(r.weeklyRate) : ''} />
       </Field>
       <Field label="Método" full>
         <div className="segmented">
@@ -393,7 +411,7 @@ export function ServiceForm({ vehicleId, onDone }: { vehicleId?: string; onDone:
       <Field label="Fecha"><DatePicker value={f.date} onChange={(date) => setF({ ...f, date })} /></Field>
       <Field label="Km"><input inputMode="numeric" value={f.km || ''} placeholder={String(v.currentKm)} onChange={(e) => setF({ ...f, km: num(e.target.value) })} /></Field>
       <OrionKmField vehicleId={f.vehicleId} date={f.date} value={f.orionKm} onChange={(orionKm) => setF({ ...f, orionKm })} />
-      <Field label="Costo (MXN)"><input inputMode="numeric" value={f.cost || ''} onChange={(e) => setF({ ...f, cost: num(e.target.value) })} /></Field>
+      <Field label="Costo (MXN)"><MoneyInput value={f.cost} onChange={(n) => setF({ ...f, cost: n })} /></Field>
       <Field label="Taller" full>
         <input list="shops" value={f.shop} onChange={(e) => setF({ ...f, shop: e.target.value })} />
         <datalist id="shops">{SHOPS.map((s) => <option key={s} value={s} />)}</datalist>
@@ -455,7 +473,7 @@ export function EditServiceForm({ service, onDone }: { service: Service; onDone:
       <Field label="Fecha"><DatePicker value={f.date} onChange={(date) => setF({ ...f, date })} /></Field>
       <Field label="Km"><input inputMode="numeric" value={f.km || ''} onChange={(e) => setF({ ...f, km: num(e.target.value) })} /></Field>
       <OrionKmField vehicleId={service.vehicleId} date={f.date} value={f.orionKm} onChange={(orionKm) => setF({ ...f, orionKm })} />
-      <Field label="Costo (MXN)"><input inputMode="numeric" value={f.cost || ''} onChange={(e) => setF({ ...f, cost: num(e.target.value) })} /></Field>
+      <Field label="Costo (MXN)"><MoneyInput value={f.cost} onChange={(n) => setF({ ...f, cost: n })} /></Field>
       <Field label="Taller" full>
         <input list="shops-edit" value={f.shop} onChange={(e) => setF({ ...f, shop: e.target.value })} />
         <datalist id="shops-edit">{SHOPS.map((s) => <option key={s} value={s} />)}</datalist>
@@ -590,7 +608,7 @@ export function IncidentForm({ vehicleId, incident, onDone }: { vehicleId?: stri
       </Field>
       <Field label="Costo estimado (MXN)" hint={charged > 0 && f.cost !== charged
         ? <span className="warn">Ya se cargaron {mxn(charged)} al conductor; cambiar el costo no cambia ese cargo (corrígelo en su estado de cuenta).</span> : undefined}>
-        <input inputMode="numeric" value={f.cost || ''} onChange={(e) => setF({ ...f, cost: num(e.target.value) })} />
+        <MoneyInput value={f.cost} onChange={(n) => setF({ ...f, cost: n })} />
       </Field>
       <Field label="Descripción" full><textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
       <Field label={incident ? `Agregar fotos (ya tiene ${incident.photos.length})` : 'Fotos'} full><PhotoInput photos={f.photos} onChange={(photos) => setF({ ...f, photos })} /></Field>
@@ -609,8 +627,8 @@ export function EditRentalForm({ rental, onDone }: { rental: Rental; onDone: () 
       setError('')
       await updateRental(rental.id, f.weeklyRate, f.deposit); onDone()
     }}>
-      <Field label="Tarifa semanal (MXN)" hint={`Actual: ${mxn(rental.weeklyRate)}`}><input inputMode="numeric" value={f.weeklyRate || ''} onChange={(e) => setF({ ...f, weeklyRate: num(e.target.value) })} /></Field>
-      <Field label="Depósito (MXN)" hint={`Actual: ${mxn(rental.deposit)}`}><input inputMode="numeric" value={f.deposit || ''} onChange={(e) => setF({ ...f, deposit: num(e.target.value) })} /></Field>
+      <Field label="Tarifa semanal (MXN)" hint={`Actual: ${mxn(rental.weeklyRate)}`}><MoneyInput value={f.weeklyRate} onChange={(n) => setF({ ...f, weeklyRate: n })} /></Field>
+      <Field label="Depósito (MXN)" hint={`Actual: ${mxn(rental.deposit)}`}><MoneyInput value={f.deposit} onChange={(n) => setF({ ...f, deposit: n })} /></Field>
       <p className="field-full muted small">La nueva tarifa aplica a los cargos que se generen a partir de ahora. Los cargos ya generados no cambian. El cambio queda en la auditoría.</p>
     </FormShell>
   )
@@ -649,7 +667,7 @@ export function ExpenseForm({ expense, onDone }: { expense?: Expense; onDone: ()
             options={[{ value: '', label: 'General (sin coche)' }, ...vehicleOptions(data.vehicles.filter((x) => inFleet(x) || x.id === f.vehicleId))]} />
         </Field>
         <Field label="Fecha"><DatePicker value={f.date} onChange={(date) => setF({ ...f, date })} /></Field>
-        <Field label="Monto (MXN)"><input inputMode="numeric" value={f.amount || ''} onChange={(e) => setF({ ...f, amount: num(e.target.value) })} /></Field>
+        <Field label="Monto (MXN)"><MoneyInput value={f.amount} onChange={(n) => setF({ ...f, amount: n })} /></Field>
         <Field label="Autorizó" hint="Nombre de quien lo aprobó">
           <input list="autorizo-nombres" value={f.authorizedBy} onChange={(e) => setF({ ...f, authorizedBy: e.target.value })} placeholder="Ej. Jorge Pech" />
           <datalist id="autorizo-nombres">
@@ -723,7 +741,7 @@ export function ChargeForm({ rentalId, driverId, incident, onDone }: { rentalId?
         </div>
       </Field>
       <Field label="Fecha"><DatePicker value={f.date} onChange={(date) => setF({ ...f, date })} /></Field>
-      <Field label="Monto (MXN)"><input inputMode="numeric" value={f.amount || ''} onChange={(e) => setF({ ...f, amount: num(e.target.value) })} /></Field>
+      <Field label="Monto (MXN)"><MoneyInput value={f.amount} onChange={(n) => setF({ ...f, amount: n })} /></Field>
       <Field label="Concepto" full hint="Aparece en el estado de cuenta del conductor"><input value={f.concept} onChange={(e) => setF({ ...f, concept: e.target.value })} placeholder="Ej. multa de tránsito, limpieza, rayón en puerta" /></Field>
     </FormShell>
   )
@@ -751,7 +769,7 @@ export function CorrectChargeForm({ charge, onDone }: { charge: Charge; onDone: 
         </div>
       </div>
       {mode === 'corregir' ? <>
-        <Field label="Monto (MXN)" hint={`Actual: ${mxn(charge.amount)}`}><input inputMode="numeric" value={f.amount || ''} onChange={(e) => setF({ ...f, amount: num(e.target.value) })} /></Field>
+        <Field label="Monto (MXN)" hint={`Actual: ${mxn(charge.amount)}`}><MoneyInput value={f.amount} onChange={(n) => setF({ ...f, amount: n })} /></Field>
         <Field label="Concepto"><input value={f.concept} onChange={(e) => setF({ ...f, concept: e.target.value })} /></Field>
       </> : (
         <p className="field-full muted small">
@@ -829,7 +847,7 @@ function InsuranceWarning({ vehicleId }: { vehicleId?: string }) {
  * termina) o edición (`policy`, con opción de cancelarla con motivo: no se borran).
  */
 export function PolicyForm({ vehicleId, policy, renew, onDone }: { vehicleId?: string; policy?: Policy; renew?: Policy; onDone: () => void }) {
-  const { data, user, savePolicy, voidPolicy } = useStore()
+  const { data, user, savePolicy, voidPolicy, saveExpense } = useStore()
   const base = policy ?? renew
   const start = policy?.start ?? (renew ? (renew.end >= TODAY ? addDays(renew.end, 1) : TODAY) : TODAY)
   const [f, setF] = useState({
@@ -840,6 +858,10 @@ export function PolicyForm({ vehicleId, policy, renew, onDone }: { vehicleId?: s
   const [file, setFile] = useState<File | null>(null)
   const canPay = !policy && can(user, 'finanzas.editar')
   const [pay, setPay] = useState({ on: canPay, amount: 0, date: start, authorizedBy: '' })
+  // Al editar: el gasto de seguro ligado a la póliza, para corregir lo que costó sin ir a Finanzas (solo si hay uno).
+  const paid = policy ? data.expenses.filter((e) => e.policyId === policy.id && !e.voided) : []
+  const paidExpense = paid.length === 1 && can(user, 'finanzas.editar') ? paid[0] : undefined
+  const [cost, setCost] = useState(paidExpense?.amount ?? 0)
   const [error, setError] = useState('')
   const [voiding, setVoiding] = useState(false)
   const [reason, setReason] = useState('')
@@ -860,7 +882,9 @@ export function PolicyForm({ vehicleId, policy, renew, onDone }: { vehicleId?: s
         if (file && file.size > 10 * 1024 * 1024) return setError('El archivo pesa más de 10 MB.')
         if (pay.on && canPay && pay.amount <= 0) return setError('Escribe lo que costó el seguro, o desmarca "Registrar el pago".')
         if (pay.on && canPay && !pay.authorizedBy.trim()) return setError('Escribe quién autorizó el pago.')
+        if (paidExpense && cost <= 0) return setError('Escribe lo que costó el seguro.')
         setError('')
+        if (paidExpense && cost !== paidExpense.amount) await saveExpense({ ...paidExpense, amount: cost })
         await savePolicy({ id: policy?.id, vehicleId: f.vehicleId, insurer: f.insurer, number: f.number, coverage: f.coverage, start: f.start, end: f.end, claimsPhone: f.claimsPhone, notes: f.notes },
           file ?? undefined, pay.on && canPay ? { amount: pay.amount, date: pay.date, authorizedBy: pay.authorizedBy } : undefined)
         onDone()
@@ -893,7 +917,7 @@ export function PolicyForm({ vehicleId, policy, renew, onDone }: { vehicleId?: s
         {canPay && <>
           <label className="check field-full"><input type="checkbox" checked={pay.on} onChange={(e) => setPay({ ...pay, on: e.target.checked })} /> Registrar el pago como gasto de seguro (Finanzas)</label>
           {pay.on && <>
-            <Field label="Costo (MXN)"><input inputMode="numeric" value={pay.amount || ''} onChange={(e) => setPay({ ...pay, amount: num(e.target.value) })} /></Field>
+            <Field label="Costo (MXN)"><MoneyInput value={pay.amount} onChange={(n) => setPay({ ...pay, amount: n })} /></Field>
             <Field label="Fecha del pago"><DatePicker label="Fecha del pago" value={pay.date} onChange={(date) => setPay({ ...pay, date })} /></Field>
             <Field label="Autorizó" hint="Nombre de quien aprobó el pago">
               <input list="autorizo-poliza" value={pay.authorizedBy} onChange={(e) => setPay({ ...pay, authorizedBy: e.target.value })} placeholder="Ej. Jorge Pech" />
@@ -903,7 +927,8 @@ export function PolicyForm({ vehicleId, policy, renew, onDone }: { vehicleId?: s
             </Field>
           </>}
         </>}
-        {policy && <p className="field-full muted small">Para una nueva vigencia usa "Renovar": así esta póliza se queda en el historial. Lo que costó se corrige en Finanzas.</p>}
+        {paidExpense && <Field label="Costo (MXN)" hint={`Pagado el ${fecha(paidExpense.date)} · se corrige también en Finanzas`}><MoneyInput value={cost} onChange={setCost} /></Field>}
+        {policy && <p className="field-full muted small">Para una nueva vigencia usa "Renovar": así esta póliza se queda en el historial.{!paidExpense && ' Lo que costó se corrige en Finanzas.'}</p>}
       </FormShell>
       {policy && (
         <div className="form-danger-zone">
