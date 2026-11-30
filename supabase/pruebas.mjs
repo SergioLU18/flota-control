@@ -207,8 +207,31 @@ console.log('\nCargos semanales')
   await enTransaccion(async () => {
     await insert('rentas', { id: id('miercoles'), vehiculo_id: id('v23'), conductor_id: id('d24'), fecha_inicio: '2026-09-23', tarifa_semanal: 3000, km_entrega: 999999 })
     const n = (await one("select generar_cargos('2026-10-14') n")).n
-    const c = await q('select periodo_inicio::text, concepto from cargos where renta_id = $1 order by 1', [id('miercoles')])
-    ok(n === 4 && c[0].periodo_inicio === '2026-09-23' && c[3].concepto === 'Renta semana 4', 'una renta que empieza en miércoles se cobra por sus propias semanas y se pone al día', JSON.stringify(c))
+    const c = await q('select periodo_inicio::text, periodo_fin::text, monto::float, concepto from cargos where renta_id = $1 order by 1', [id('miercoles')])
+    ok(n === 4 && c[0].periodo_inicio === '2026-09-24' && c[0].periodo_fin === '2026-09-27' && c[0].monto === Math.round(3000 * 4 / 7) && c[0].concepto === 'Renta 4 días'
+      && c[1].periodo_inicio === '2026-09-28' && c[3].concepto === 'Renta semana 3' && c[3].monto === 3000,
+    'una renta que empieza en miércoles cobra de jueves a domingo y luego semanas de lunes a domingo, y se pone al día', JSON.stringify(c))
+  })
+  // Entrega el jueves con tarifa 3,640: viernes a domingo = 1,560; el lunes, la semana completa.
+  await enTransaccion(async () => {
+    await insert('rentas', { id: id('jueves'), vehiculo_id: id('v23'), conductor_id: id('d24'), fecha_inicio: '2026-11-26', tarifa_semanal: 3640, km_entrega: 999999 })
+    await q("select generar_cargos('2026-11-26', $1)", [id('jueves')])
+    const elJueves = await q('select 1 from cargos where renta_id = $1', [id('jueves')])
+    await q("select generar_cargos('2026-11-29', $1)", [id('jueves')])
+    const alDomingo = num((await one('select saldo from v_saldos_rentas where renta_id = $1', [id('jueves')])).saldo)
+    await q("select generar_cargos('2026-12-06', $1)", [id('jueves')])
+    const alLunes = num((await one('select saldo from v_saldos_rentas where renta_id = $1', [id('jueves')])).saldo)
+    ok(elJueves.length === 0 && alDomingo === 1560 && alLunes === 1560 + 3640, 'el día de la entrega no se cobra: entrega el jueves → 1,560 y el lunes 3,640 más',
+      JSON.stringify({ elJueves: elJueves.length, alDomingo, alLunes }))
+  })
+  // Una renta que ya se cobraba de miércoles a martes cobra la parte hasta el domingo y luego sigue de lunes a domingo.
+  await enTransaccion(async () => {
+    await insert('rentas', { id: id('vieja'), vehiculo_id: id('v23'), conductor_id: id('d24'), fecha_inicio: '2026-09-23', tarifa_semanal: 3500, km_entrega: 999999 })
+    await insert('cargos', { renta_id: id('vieja'), tipo: 'renta', fecha: '2026-09-23', periodo_inicio: '2026-09-23', periodo_fin: '2026-09-29', monto: 3500, concepto: 'Renta semana 1' })
+    await q("select generar_cargos('2026-10-05', $1)", [id('vieja')])
+    const c = await q('select periodo_inicio::text, periodo_fin::text, monto::float, concepto from cargos where renta_id = $1 order by 1', [id('vieja')])
+    ok(c.length === 3 && c[1].periodo_inicio === '2026-09-30' && c[1].periodo_fin === '2026-10-04' && c[1].monto === 2500 && c[2].periodo_inicio === '2026-10-05' && c[2].concepto === 'Renta semana 2',
+      'una renta con semanas de miércoles pasa a lunes cobrando de miércoles a domingo', JSON.stringify(c))
   })
 }
 
@@ -455,8 +478,8 @@ console.log('\nPermisos · usuario nuevo')
 
 console.log('\nDepósito')
 {
-  // Renta de 3 semanas sin pagos (9,000) con depósito de 5,000.
-  const rentaDe3Semanas = async (u) => (await one('select iniciar_renta($1, $2, 3000, 5000, hoy_merida() - 14) id', [id('v23'), id('d24')])).id
+  // Renta de 3 semanas sin pagos (9,000) con depósito de 5,000: entregada en domingo (no se cobra) hace dos semanas.
+  const rentaDe3Semanas = async (u) => (await one("select iniciar_renta($1, $2, 3000, 5000, date_trunc('week', hoy_merida())::date - 15) id", [id('v23'), id('d24')])).id
   const saldo = async (renta) => num((await one('select saldo from v_saldos_rentas where renta_id = $1', [renta])).saldo)
   await como(OPERADOR, async () => {
     const renta = await rentaDe3Semanas()
