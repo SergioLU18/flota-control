@@ -131,10 +131,16 @@ export function DriverForm({ driver, onDone }: { driver?: Driver; onDone: (id: s
   // Si una subida falla después de guardar, reintentar actualiza el mismo conductor en vez de crear otro.
   const [savedId, setSavedId] = useState('')
   const [uploaded, setUploaded] = useState<DocType[]>([])
-  const [d, setD] = useState<Driver>(driver ?? {
-    id: '', name: '', phone: '', curp: '', address: '', licenseNumber: '', licenseExpires: '', createdAt: TODAY,
-    documents: (['ine', 'licencia', 'no_penales', 'domicilio', 'referencias'] as const).map((type) => ({ type, uploaded: false })),
-    references: [{ name: '', relation: '', phone: '' }, { name: '', relation: '', phone: '' }],
+  // Siempre hay renglones para las 2 referencias: los conductores dados de alta antes de pedirlas no tienen ninguna.
+  // Los renglones que se dejan sin nombre no se guardan.
+  const blankRef = { name: '', relation: '', phone: '' }
+  const [d, setD] = useState<Driver>(() => {
+    const base = driver ?? {
+      id: '', name: '', phone: '', curp: '', address: '', licenseNumber: '', licenseExpires: '', createdAt: TODAY,
+      documents: (['ine', 'licencia', 'no_penales', 'domicilio', 'referencias'] as const).map((type) => ({ type, uploaded: false })),
+      references: [],
+    }
+    return { ...base, references: [...base.references, blankRef, blankRef].slice(0, Math.max(2, base.references.length)) }
   })
   const [error, setError] = useState('')
   const set = <K extends keyof Driver>(k: K, val: Driver[K]) => setD({ ...d, [k]: val })
