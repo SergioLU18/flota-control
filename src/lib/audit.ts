@@ -44,7 +44,7 @@ export function auditAction(e: AuditEntry): string {
 // ---------- Registro ----------
 
 const DOC_LABEL: Record<DocType, string> = { ine: 'INE', licencia: 'Licencia', no_penales: 'No antecedentes penales', domicilio: 'Comprobante de domicilio', referencias: 'Referencias' }
-const KIND_LABEL: Record<string, string> = { entrega: 'Entrega', recepcion: 'Recepción' }
+const KIND_LABEL: Record<string, string> = { entrega: 'Entrega', intermedia: 'Revisión intermedia', recepcion: 'Recepción' }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
 

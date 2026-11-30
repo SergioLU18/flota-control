@@ -173,7 +173,7 @@ export async function loadData(): Promise<Data> {
       photos: photos(i.fotos as FotoRow[]), rentalId: i.renta_id ?? undefined,
     })),
     inspections: inspecciones.map((i) => ({
-      id: i.id, vehicleId: i.vehiculo_id, rentalId: i.renta_id ?? undefined, kind: i.tipo as 'entrega' | 'recepcion', date: i.fecha,
+      id: i.id, vehicleId: i.vehiculo_id, rentalId: i.renta_id ?? undefined, kind: i.tipo as 'entrega' | 'intermedia' | 'recepcion', date: i.fecha,
       km: i.km, fuel: i.combustible, notes: i.notas, userId: i.registrado_por ?? '', photos: photos(i.fotos as FotoRow[]),
     })),
     expenses: gastos.map((e) => ({

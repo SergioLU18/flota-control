@@ -307,6 +307,12 @@ await rechaza('la inspección debe ser del mismo coche que su renta', () =>
   insert('inspecciones', { vehiculo_id: id('v02'), renta_id: id('r01'), tipo: 'recepcion', fecha: '2026-10-14', km: 1, combustible: 4 }), /foreign key/)
 await rechaza('una sola entrega por renta', () =>
   insert('inspecciones', { vehiculo_id: id('v01'), renta_id: id('r01'), tipo: 'entrega', fecha: '2026-10-14', km: 1, combustible: 4 }), /inspecciones_renta_id_tipo/)
+{
+  await insert('inspecciones', { vehiculo_id: id('v01'), renta_id: id('r01'), tipo: 'intermedia', fecha: '2026-10-21', km: 1, combustible: 4 })
+  await insert('inspecciones', { vehiculo_id: id('v01'), renta_id: id('r01'), tipo: 'intermedia', fecha: '2026-10-28', km: 1, combustible: 4 })
+  const r = await one("select count(*)::int n from inspecciones where renta_id = $1 and tipo = 'intermedia'", [id('r01')])
+  ok(r.n === 2, 'varias revisiones intermedias en la misma renta')
+}
 await rechaza('combustible en octavos (0–8)', () =>
   insert('inspecciones', { vehiculo_id: id('v01'), tipo: 'entrega', fecha: '2026-10-14', km: 1, combustible: 9 }), /combustible/)
 await rechaza('una foto pertenece a una inspección o a un incidente', async () =>

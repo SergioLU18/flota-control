@@ -215,7 +215,7 @@ export interface Inspection {
   id: string
   vehicleId: string
   rentalId?: string
-  kind: 'entrega' | 'recepcion'
+  kind: 'entrega' | 'intermedia' | 'recepcion'
   date: string
   km: number
   fuel: number // en octavos (0–8)

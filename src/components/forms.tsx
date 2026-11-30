@@ -522,7 +522,8 @@ export function PhotoInput({ photos, onChange, labels }: { photos: PhotoRef[]; o
             return (
               <label key={l} className={`photo-slot ${p ? 'filled' : ''}`}>
                 {p ? <Photo photo={p} /> : <span><Icon name="camera" /><br />{l}</span>}
-                <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => add(e.target.files, l)} />
+                {/* Sin `capture`: el iPad/teléfono deja elegir entre tomar la foto o escogerla del carrete. */}
+                <input type="file" accept="image/*" hidden onChange={(e) => { add(e.target.files, l); e.target.value = '' }} />
               </label>
             )
           })}
@@ -540,7 +541,7 @@ export function PhotoInput({ photos, onChange, labels }: { photos: PhotoRef[]; o
           <label className="photo-slot"><span><Icon name="plus" />Agregar fotos</span><input type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} /></label>
         </div>
       )}
-      <small className="muted">{busy ? 'Procesando…' : info || 'En iPad/teléfono abre la cámara. Las fotos se redimensionan a 1280 px y se comprimen antes de subir.'}</small>
+      <small className="muted">{busy ? 'Procesando…' : info || 'En iPad/teléfono puedes tomar la foto o elegirla del carrete. Las fotos se redimensionan a 1280 px y se comprimen antes de subir.'}</small>
     </div>
   )
 }

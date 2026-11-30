@@ -54,17 +54,22 @@ export function InspectionCompare({ vehicleId, onPhoto }: { vehicleId: string; o
   const { data } = useStore()
   const L = useLookup()
   const ins = data.inspections.filter((i) => i.vehicleId === vehicleId)
-  const groups = new Map<string, { entrega?: Inspection; recepcion?: Inspection }>()
+  const groups = new Map<string, { entrega?: Inspection; recepcion?: Inspection; intermedias: Inspection[] }>()
   ins.forEach((i) => {
     const k = i.rentalId ?? i.id
-    groups.set(k, { ...groups.get(k), [i.kind]: i })
+    const g = groups.get(k) ?? { intermedias: [] }
+    if (i.kind === 'intermedia') g.intermedias.push(i)
+    else g[i.kind] = i
+    groups.set(k, g)
   })
-  const list = [...groups.entries()].sort((a, b) => ((a[1].entrega ?? a[1].recepcion)!.date < (b[1].entrega ?? b[1].recepcion)!.date ? 1 : -1))
+  const first = (g: { entrega?: Inspection; recepcion?: Inspection; intermedias: Inspection[] }) =>
+    g.entrega?.date ?? g.intermedias.reduce((m, i) => (i.date < m ? i.date : m), g.recepcion?.date ?? '9999')
+  const list = [...groups.entries()].sort((a, b) => (first(a[1]) < first(b[1]) ? 1 : -1))
   if (!list.length) return <Empty>Este coche no tiene inspecciones.</Empty>
 
   const Side = ({ i, kind }: { i?: Inspection; kind: string }) => (
     <div className="compare-side">
-      <h3>{kind === 'entrega' ? 'Cómo se entregó' : 'Cómo regresó'}</h3>
+      <h3>{kind === 'entrega' ? 'Cómo se entregó' : kind === 'intermedia' ? `Revisión intermedia${i ? ` del ${fecha(i.date)}` : ''}` : 'Cómo regresó'}</h3>
       {i ? <>
         <p className="muted small">{fecha(i.date)} · {km(i.km)} · combustible {fuelLabel(i.fuel)}</p>
         <p className="small">{i.notes}</p>
@@ -76,10 +81,12 @@ export function InspectionCompare({ vehicleId, onPhoto }: { vehicleId: string; o
   return (
     <div className="stack">
       {list.map(([k, g]) => {
-        const r = g.entrega?.rentalId ? data.rentals.find((x) => x.id === g.entrega!.rentalId) : undefined
+        const r = data.rentals.find((x) => x.id === k)
+        const loose = !r && !g.entrega && !g.recepcion
         return (
-          <Card key={k} title={r ? <>Renta de {L.driver(r.driverId)?.name} <StatusBadge value={r.status} /></> : 'Inspección suelta'}>
-            <div className="compare"><Side i={g.entrega} kind="entrega" /><Side i={g.recepcion} kind="recepcion" /></div>
+          <Card key={k} title={r ? <>Renta de {L.driver(r.driverId)?.name} <StatusBadge value={r.status} /></> : loose ? 'Revisión intermedia suelta' : 'Inspección suelta'}>
+            {!loose && <div className="compare"><Side i={g.entrega} kind="entrega" /><Side i={g.recepcion} kind="recepcion" /></div>}
+            {[...g.intermedias].sort((a, b) => (a.date < b.date ? -1 : 1)).map((i) => <Side key={i.id} i={i} kind="intermedia" />)}
           </Card>
         )
       })}
@@ -123,7 +130,7 @@ function NewInspectionForm() {
   return (
     <>
       <BackLink to="/inspecciones">Inspecciones</BackLink>
-      <PageHeader module="inspecciones" title={`Inspección de ${f.kind === 'entrega' ? 'entrega' : 'recepción'}`} subtitle="Pensada para hacerse desde el iPad o el teléfono, junto al coche." />
+      <PageHeader module="inspecciones" title={f.kind === 'intermedia' ? 'Revisión intermedia' : `Inspección de ${f.kind === 'entrega' ? 'entrega' : 'recepción'}`} subtitle="Pensada para hacerse desde el iPad o el teléfono, junto al coche." />
       <form className="form card" data-tour="form-inspeccion" onSubmit={async (e) => {
         e.preventDefault()
         if (busy) return
@@ -146,7 +153,7 @@ function NewInspectionForm() {
           </Field>
           <Field label="Tipo">
             <div className="segmented">
-              {(['entrega', 'recepcion'] as const).map((k) => <button type="button" key={k} className={f.kind === k ? 'active' : ''} onClick={() => setF({ ...f, kind: k })}>{k === 'entrega' ? 'Entrega' : 'Recepción'}</button>)}
+              {(['entrega', 'intermedia', 'recepcion'] as const).map((k) => <button type="button" key={k} className={f.kind === k ? 'active' : ''} onClick={() => setF({ ...f, kind: k })}>{k === 'entrega' ? 'Entrega' : k === 'intermedia' ? 'Intermedia' : 'Recepción'}</button>)}
             </div>
           </Field>
           <Field label="Fecha" hint={rentalDriver ? `Se liga a la renta de ${rentalDriver.name}` : 'Inspección suelta (sin renta)'}><DatePicker value={f.date} onChange={(date) => setF({ ...f, date })} /></Field>

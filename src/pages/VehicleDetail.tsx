@@ -66,7 +66,7 @@ export default function VehicleDetail() {
     ...services.map((s) => ({ date: s.date, icon: 'wrench' as IconName, text: <>{s.type} en {s.shop} · {km(s.km)} · {mxn(s.cost)}</> })),
     ...data.policies.filter((p) => p.vehicleId === v.id && !p.voided).map((p) => ({ date: p.start, icon: 'umbrella' as IconName, text: <>Póliza {p.insurer} {p.number} · vigente hasta {fecha(p.end)}</> })),
     ...incidents.map((i) => ({ date: i.date, icon: 'alert' as IconName, text: <>{i.type}: {i.description} ({mxn(i.cost)})</> })),
-    ...inspections.map((i) => ({ date: i.date, icon: 'camera' as IconName, text: <>Inspección de {i.kind === 'entrega' ? 'entrega' : 'recepción'} · {i.photos.length} fotos · combustible {fuelLabel(i.fuel)}</> })),
+    ...inspections.map((i) => ({ date: i.date, icon: 'camera' as IconName, text: <>{i.kind === 'intermedia' ? 'Revisión intermedia' : `Inspección de ${i.kind === 'entrega' ? 'entrega' : 'recepción'}`} · {i.photos.length} fotos · combustible {fuelLabel(i.fuel)}</> })),
     { date: fleetSince(v), icon: 'car' as IconName, text: <>{v.purchaseDate ? 'Compra' : 'Alta en el sistema'}{seesFinance && v.purchasePrice ? ` · ${mxn(v.purchasePrice)}` : ''}</> },
   ].sort((a, b) => (a.date < b.date ? 1 : -1))
 

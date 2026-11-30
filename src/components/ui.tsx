@@ -15,7 +15,7 @@ const STATUS: Record<string, [Tone, string]> = {
   activa: ['blue', 'Activa'], finalizada: ['gray', 'Finalizada'],
   ok: ['green', 'Al día'], proximo: ['amber', 'Próximo'], vencido: ['red', 'Vencido'],
   abierto: ['amber', 'Abierto'], cerrado: ['gray', 'Cerrado'],
-  entrega: ['blue', 'Entrega'], recepcion: ['violet', 'Recepción'],
+  entrega: ['blue', 'Entrega'], intermedia: ['amber', 'Intermedia'], recepcion: ['violet', 'Recepción'],
   manual: ['gray', 'Manual'], orion: ['violet', 'Orión'],
   retenido: ['blue', 'Retenido'], devuelto: ['green', 'Devuelto'], aplicado: ['amber', 'Aplicado a adeudo'],
   movimiento: ['green', 'En movimiento'], encendido: ['blue', 'Motor encendido'], detenido: ['gray', 'Detenido'], sin_senal: ['red', 'Sin señal'],
