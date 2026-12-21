@@ -1624,6 +1624,7 @@ export type Database = {
         Args: { p_fotos: Json; p_incidente_id: string }
         Returns: undefined
       }
+      borrar_usuario: { Args: { p_id: string }; Returns: undefined }
       cancelar_cargo: {
         Args: { p_cargo_id: string; p_motivo: string }
         Returns: undefined

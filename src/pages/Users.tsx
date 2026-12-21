@@ -119,13 +119,14 @@ function randomPassword() {
 }
 
 function UserForm({ target, onDone }: { target?: User; onDone: () => void }) {
-  const { data, user: me, saveUser, createUser, setUserPassword } = useStore()
+  const { data, user: me, saveUser, createUser, setUserPassword, deleteUser } = useStore()
   const operador = data.templates.find((t) => t.active && t.name === 'Operador')
   const [f, setF] = useState<User>(target ?? { id: '', name: '', email: '', role: 'admin', permissions: operador?.permissions ?? [], active: true })
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [pwMsg, setPwMsg] = useState('')
+  const [deleting, setDeleting] = useState(false)
   if (!me) return null
 
   const isNew = !target
@@ -161,6 +162,20 @@ function UserForm({ target, onDone }: { target?: User; onDone: () => void }) {
       setPassword('')
     } catch (err) {
       setPwMsg((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const canDelete = !isNew && !self && me.role === 'superadmin' && target!.role !== 'superadmin'
+  const remove = async () => {
+    setBusy(true); setError('')
+    try {
+      await deleteUser(target!.id)
+      onDone()
+    } catch (err) {
+      setError((err as Error).message)
+      setDeleting(false)
     } finally {
       setBusy(false)
     }
@@ -228,6 +243,15 @@ function UserForm({ target, onDone }: { target?: User; onDone: () => void }) {
       <div className="form-actions">
         <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Guardando…' : isNew ? 'Crear usuario' : 'Guardar cambios'}</button>
       </div>
+      {canDelete && (
+        <div className="form-danger-zone">
+          {deleting ? <>
+            <span className="muted small">¿Borrar a {target!.name} ({target!.email})? Solo se puede si no ha registrado nada; si ya tiene movimientos, desactívala.</span>
+            <button type="button" className="btn btn-sm" onClick={() => setDeleting(false)}>No</button>
+            <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={remove}>Borrar usuario</button>
+          </> : <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDeleting(true)}>Borrar usuario</button>}
+        </div>
+      )}
     </form>
   )
 }

@@ -482,6 +482,31 @@ console.log('\nPermisos · usuario nuevo')
   })
 }
 
+console.log('\nPermisos · borrar usuario')
+{
+  const borrar = 'select borrar_usuario($1)'
+  ok(/Solo un superadmin/.test(await rechazaComo(ADMIN, borrar, [id('nuevo')])), 'un admin (aun con usuarios.editar) no borra usuarios')
+  ok(/tu propia cuenta/.test(await rechazaComo(SUPER, borrar, [id(SUPER)])), 'el superadmin no se borra a sí mismo')
+  const conHistorial = (await one('select registrado_por id from pagos where registrado_por <> $1 limit 1', [id(SUPER)])).id
+  ok(/movimientos registrados/.test(await rechazaComo(SUPER, borrar, [conHistorial])), 'ni borra a quien ya capturó algo (se desactiva)')
+  const r = await como(SUPER, async () => {
+    await q(guardar, [id(ADMIN), 'Jorge Pech', 'superadmin', [], true])
+    // Un error aborta la transacción de como(): el intento fallido va en su savepoint.
+    await q('savepoint s')
+    const otroSuper = await intenta(() => q(borrar, [id(ADMIN)]))
+    await q('rollback to savepoint s')
+    await q(borrar, [id('nuevo')])
+    const perfil = num((await one('select count(*) n from usuarios where id = $1', [id('nuevo')])).n)
+    const bit = await one("select usuario_id, accion, operacion from auditoria where tabla = 'usuarios' and registro_id = $1 order by id desc limit 1", [id('nuevo')])
+    await q('reset role') // auth.users no la lee authenticated
+    const cuenta = num((await one('select count(*) n from auth.users where id = $1', [id('nuevo')])).n)
+    return { otroSuper: otroSuper?.message ?? '', perfil, cuenta, bit }
+  })
+  ok(/a un superadmin/.test(r.otroSuper), 'ni a otro superadmin', r.otroSuper)
+  ok(r.perfil === 0 && r.cuenta === 0, 'borra una cuenta sin historial: el perfil y la cuenta de Auth', JSON.stringify(r))
+  ok(r.bit?.operacion === 'baja' && r.bit.accion === 'Borró usuario' && r.bit.usuario_id === id(SUPER), 'y la baja queda en la bitácora', JSON.stringify(r.bit))
+}
+
 console.log('\nDepósito')
 {
   // Renta de 3 semanas sin pagos (9,000) con depósito de 5,000: entregada en domingo (no se cobra) hace dos semanas.

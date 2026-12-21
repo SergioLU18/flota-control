@@ -347,6 +347,9 @@ function useStoreValue() {
       await usersFunction({ accion: 'crear', correo: u.email.trim().toLowerCase(), nombre: u.name.trim(), contrasena: password, rol: u.role, permisos: u.permissions })
     }),
 
+    /** Borra perfil y cuenta (solo superadmin, solo cuentas sin historial; si tiene, la base pide desactivarla). */
+    deleteUser: (id: string) => write(async () => { must(await supabase.rpc('borrar_usuario', { p_id: id })) }),
+
     setUserPassword: async (id: string, password: string) => { await usersFunction({ accion: 'contrasena', id, contrasena: password }) },
   }
 
