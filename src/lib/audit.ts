@@ -151,13 +151,14 @@ const FIELD_LABEL: Record<string, string> = {
   renta_estado: 'Estado de la renta', renta_id: 'Renta', responsable: 'Responsable', retirada_en: 'Retirada el', rol: 'Rol', servicio_id: 'Servicio', subido_por: 'Subió',
   taller: 'Taller', tarifa_semanal: 'Tarifa semanal', telefono: 'Teléfono', tipo: 'Tipo', tipo_servicio_id: 'Tipo de servicio',
   pausada_desde: 'En pausa desde', motivo_pausa: 'Motivo de la pausa', cobrar_desde: 'Se cobra de nuevo desde',
+  casa_lat: 'Casa (latitud)', casa_lng: 'Casa (longitud)', casa_ubicada_en: 'Casa ubicada el', casa_ubicada_por: 'Ubicó la casa',
   unidad: 'Unidad', vehiculo_id: 'Coche', vence: 'Vence', vin: 'VIN',
 }
 const fieldLabel = (k: string) => FIELD_LABEL[k] ?? (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ')
 
 const MONEY = new Set(['monto', 'tarifa_semanal', 'deposito', 'precio_compra', 'costo'])
 const KM = new Set(['km', 'km_entrega', 'km_devolucion', 'km_instalacion', 'km_retiro'])
-const USER_REF = new Set(['registrado_por', 'creada_por', 'creado_por', 'finalizada_por', 'cancelado_por', 'cerrado_por', 'subido_por', 'vetado_por'])
+const USER_REF = new Set(['registrado_por', 'creada_por', 'creado_por', 'finalizada_por', 'cancelado_por', 'cerrado_por', 'subido_por', 'vetado_por', 'casa_ubicada_por'])
 // Los ids propios no dicen nada a quien lee; el registro ya está en la columna "Sobre".
 const HIDDEN = new Set(['id'])
 

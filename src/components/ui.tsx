@@ -20,6 +20,9 @@ const STATUS: Record<string, [Tone, string]> = {
   retenido: ['blue', 'Retenido'], devuelto: ['green', 'Devuelto'], aplicado: ['amber', 'Aplicado a adeudo'],
   movimiento: ['green', 'En movimiento'], encendido: ['blue', 'Motor encendido'], detenido: ['gray', 'Detenido'], sin_senal: ['red', 'Sin señal'],
   vigente: ['green', 'Vigente'], por_vencer: ['amber', 'Por vencer'], vencida: ['red', 'Vencido'], sin_poliza: ['gray', 'Sin póliza'],
+  en_casa: ['green', 'En su casa'], fuera: ['red', 'Fuera de casa'], en_movimiento: ['amber', 'Sin parada larga'],
+  comprobada: ['green', 'Sí duerme ahí'], no_coincide: ['red', 'No duerme ahí'], por_comprobar: ['amber', 'Por comprobar'],
+  sin_ubicar: ['gray', 'Casa sin ubicar'], sin_gps: ['gray', 'Sin GPS'],
   superadmin: ['blue', 'Superadmin'], admin: ['violet', 'Admin'],
 }
 export function StatusBadge({ value }: { value: string }) {

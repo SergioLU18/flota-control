@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useLookup, useStore } from '../data/store'
 import { BackLink, Badge, Card, Empty, Field, Modal, PageHeader, Stat, StatusBadge, Tabs } from '../components/ui'
 import { ChargeForm, CorrectChargeForm, DepositForm, DriverForm, PaymentForm, StartRentalForm } from '../components/forms'
@@ -10,15 +10,18 @@ import { Select } from '../components/pickers'
 import type { Charge, DocType, DriverDocument, Rental } from '../data/types'
 import { can } from '../data/permissions'
 import { Icon } from '../components/Icon'
+import { DriverHome } from '../components/DriverHome'
 
-type Tab = 'expediente' | 'cuenta' | 'estado' | 'rentas'
+type Tab = 'expediente' | 'casa' | 'cuenta' | 'estado' | 'rentas'
 
 export default function DriverDetail() {
   const { id } = useParams()
   const { data, user, uploadDriverDocument, fileUrl, blacklistDriver, unblacklistDriver } = useStore()
   const L = useLookup()
   const d = data.drivers.find((x) => x.id === id)
-  const [tab, setTab] = useState<Tab>('expediente')
+  // ?tab=casa abre directo esa pestaña (así llegan los avisos del dashboard).
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'casa' ? 'casa' : 'expediente')
   const [modal, setModal] = useState<'edit' | 'pay' | 'rent' | 'charge' | 'veto' | null>(null)
   const [vetoReason, setVetoReason] = useState('')
   const [vetoError, setVetoError] = useState('')
@@ -100,7 +103,7 @@ export default function DriverDetail() {
           hint={lic === 'vencida' ? 'Vencida' : lic === 'por_vencer' ? 'Vence en menos de 30 días' : lic === 'sin_fecha' ? 'Sin vigencia capturada: edita al conductor' : 'Vigente'} icon="id" />
       </div>
 
-      <Tabs value={tab} onChange={setTab} tabs={[['expediente', 'Expediente'], ['rentas', `Coches rentados (${rentals.length})`],
+      <Tabs value={tab} onChange={setTab} tabs={[['expediente', 'Expediente'], ['casa', 'Dónde duerme'], ['rentas', `Coches rentados (${rentals.length})`],
         ...(seesMoney ? [['cuenta', 'Movimientos'], ['estado', 'Estado de cuenta mensual']] as [Tab, string][] : [])]} />
 
       {tab === 'expediente' && (
@@ -143,6 +146,8 @@ export default function DriverDetail() {
           </Card>
         </div>
       )}
+
+      {tab === 'casa' && <DriverHome driver={d} />}
 
       {tab === 'rentas' && (
         <Card title="Historial de coches rentados">

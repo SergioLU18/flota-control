@@ -98,6 +98,11 @@ Reglas: nadie otorga un permiso que no tiene (ni lo pone en una plantilla), nadi
   - A quien está en la lista negra no se le puede rentar: la base lo rechaza.
   - Al dar de alta a alguien, la app avisa si su CURP, teléfono, licencia o nombre coinciden con alguien de la lista negra.
   - Por ahora es solo la lista propia; no hay consulta externa (PLD).
+- **Dónde duerme el coche:** su casa se marca en el mapa (clic, coordenadas, liga de Google Maps o la ubicación del teléfono si alguien lo visita) y la app comprueba con el GPS que ahí pase las noches.
+  - Cada noche se guarda la **parada más larga entre las 22:00 y las 08:00** de cada coche rentado. Se cuenta "en su casa" a 300 m o menos, con al menos 3 horas estacionado.
+  - Con las últimas 7 noches: **Sí duerme ahí** (3 o más en su casa y no menos que fuera), **No duerme ahí** (2 o más fuera y la mayoría) o **Por comprobar**.
+  - Si cambia el domicilio, la casa se borra del mapa y hay que volver a ubicarla. Quién la ubicó y cuándo queda en la bitácora.
+  - Al rentarle a alguien sin casa ubicada, o que no dormía donde dijo, el formulario lo avisa (no lo impide).
 - Historial de coches que ha rentado, con fechas, tarifa, km recorridos, depósito y saldo.
 - **Cargos extra** al conductor (daños, multas, limpieza…), ligados a una de sus rentas y, si vienen de un incidente, al incidente. Aparecen en su estado de cuenta y en su saldo.
 - Movimientos y **estado de cuenta mensual** (cargos, pagos y saldo), imprimible o en PDF y exportable a Excel.
@@ -235,6 +240,7 @@ Reglas: nadie otorga un permiso que no tiene (ni lo pone en una plantilla), nadi
 - **Km capturado y km Orión, lado a lado.** El capturado es el nuestro (entregas, recepciones y capturas manuales) y es el que manda para el mantenimiento. El de Orión es lo que lleva medido el GPS. Ninguno sobrescribe al otro: en algunos coches (C-3, C-5, C-7, C-23) el equipo se instaló con kilometraje y su lectura no coincide con el tablero. Si el km capturado tiene más de 2 semanas, la diferencia es casi siempre lo que se ha manejado desde entonces.
 - Equipos de Orión que no corresponden a ningún coche de la app (unidades ajenas a la renta o coches por dar de alta) y coches de la flota sin GPS.
 - En la ficha de cada coche: su ubicación en el mapa y los dos km.
+- Pestaña **Dónde durmieron**: cada coche rentado, si la última noche durmió en la casa de su conductor, a qué distancia y cuántas de las últimas 7 noches. El resultado sale a partir de las 08:00. Las reglas están en [Conductores](#3-conductores).
 
 **Registro automático de km (apagado).** Ya está construido, pero no está encendido. Prendido, guardaría una vez por hora un registro de km con origen **Orión** (uno por coche y día), descartando lecturas menores que la anterior o saltos de más de 1,500 km en un día. Conviene prenderlo cuando el odómetro de Orión cuadre con el tablero en todos los coches.
 
@@ -251,6 +257,7 @@ Reglas: nadie otorga un permiso que no tiene (ni lo pone en una plantilla), nadi
 - Rentas activas con saldo pendiente.
 - Próximos mantenimientos.
 - **Avisos internos**:
+  - Coches que no duermen en el domicilio del conductor, que la última noche durmieron lejos o cuyo GPS dejó de reportar en la noche, y conductores con coche sin casa ubicada.
   - Revisión semanal de multas y coches recién entregados o devueltos sin revisar (para quien puede editar incidentes).
   - Servicios vencidos o próximos.
   - Licencias vencidas, por vencer o sin vigencia capturada de conductores con coche.

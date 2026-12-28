@@ -1136,6 +1136,84 @@ console.log('\nRevisión de multas')
   ok(!st([renta({ startDate: '2026-12-01' })], []).event && !st([], [], hoy, 'baja'), 'no recuerda entregas viejas ni coches dados de baja')
 }
 
+console.log('\nPernoctas')
+{
+  const activa = seed.rentals.find((r) => r.status === 'activa')
+  const [veh, renta, cond] = [id(activa.vehicleId), id(activa.id), id(activa.driverId)]
+  const casa = [21.0, -89.6], lejos = [21.05, -89.6] // unos 5.5 km
+  // Orión reporta en hora de Mérida; `hora` es la del 10 de enero, o la del 11 si es de madrugada.
+  const reporte = async (hora, [lat, lng], corre = hora) => {
+    const dia = (h) => (Number(h.slice(0, 2)) >= 12 ? '10' : '11')
+    await q(`insert into gps_posiciones (orion_equipo_id, vehiculo_id, lat, lng, reportado_en) values ('pern', $1, $2, $3, $4)
+             on conflict (orion_equipo_id) do update set lat = excluded.lat, lng = excluded.lng, reportado_en = excluded.reportado_en`,
+      [veh, lat, lng, `${dia(hora)}-01-2027 ${hora}:00`])
+    return num((await one('select registrar_pernoctas($1) n', [`2027-01-${dia(corre)}T${corre}:00-06:00`])).n)
+  }
+  const fila = () => one('select fecha::text, lat, lng, minutos, ultimo_reporte from pernoctas where renta_id = $1', [renta])
+  const noche = (fn) => enTransaccion(async () => { await q('delete from gps_posiciones'); return fn() })
+
+  await noche(async () => {
+    const fuera = await reporte('21:50', casa)
+    await reporte('22:00', casa); await reporte('23:00', casa); await reporte('23:30', lejos); await reporte('00:30', lejos)
+    await reporte('01:00', [casa[0] + 0.0005, casa[1]]); await reporte('07:00', casa)
+    const dia = await reporte('08:30', lejos)
+    const f = await fila()
+    ok(fuera === 0 && dia === 0 && f.fecha === '2027-01-10' && Math.abs(f.lat - casa[0]) < 0.001 && f.minutos === 360,
+      'guarda la parada más larga de la noche, aunque haya salido, y nada fuera de 22:00 a 08:00', JSON.stringify({ fuera, dia, f }))
+  })
+  await noche(async () => {
+    await reporte('20:00', casa, '22:05'); await reporte('20:00', casa, '03:00'); await reporte('20:00', casa, '07:55')
+    const f = await fila()
+    ok(f.minutos === 0 && new Date(f.ultimo_reporte).toISOString() === '2027-01-11T02:00:00.000Z', 'un GPS apagado no cuenta como coche estacionado', JSON.stringify(f))
+  })
+  await noche(async () => {
+    await reporte('20:00', casa, '22:05'); await reporte('06:00', casa)
+    ok((await fila()).minutos === 480, 'si estuvo callado y reaparece en el mismo lugar, sí cuenta')
+  })
+  await noche(async () => {
+    await reporte('12:00', casa)
+    await q("update gps_posiciones set vehiculo_id = (select v.id from vehiculos v where not exists (select 1 from rentas r where r.vehiculo_id = v.id and r.estado = 'activa') limit 1)")
+    const n = num((await one("select registrar_pernoctas('2027-01-10T23:00:00-06:00') n")).n)
+    ok(n === 0, 'solo registra coches rentados')
+  })
+
+  const ubicar = 'select ubicar_casa($1, $2, $3)'
+  const r = await comoCon(['conductores.editar', 'bitacora.ver'], async () => {
+    await q(ubicar, [cond, ...casa])
+    const antes = await one('select casa_lat, casa_ubicada_por from conductores where id = $1', [cond])
+    const bit = await one("select accion, modulo from auditoria where tabla = 'conductores' order by id desc limit 1")
+    await q('update conductores set domicilio = upper(domicilio) where id = $1', [cond])
+    const igual = await one('select casa_lat from conductores where id = $1', [cond])
+    await q("update conductores set domicilio = 'Otra calle 123' where id = $1", [cond])
+    return { antes, bit, igual, despues: await one('select casa_lat, casa_lng, casa_ubicada_por, casa_ubicada_en from conductores where id = $1', [cond]) }
+  })
+  ok(r.antes.casa_lat === casa[0] && r.antes.casa_ubicada_por === id(PRUEBA) && r.bit.accion === 'Ubicó la casa en el mapa' && r.bit.modulo === 'conductores',
+    'ubicar la casa queda con quién y en la bitácora', JSON.stringify(r))
+  ok(r.igual.casa_lat === casa[0] && Object.values(r.despues).every((x) => x === null), 'si cambia el domicilio, hay que volver a ubicarla')
+  ok(/permiso/.test(await intentaCon(['conductores.ver'], ubicar, [cond, ...casa])), 'ubicarla pide conductores.editar')
+  ok(/México/.test(await intentaCon(['conductores.editar'], ubicar, [cond, casa[1], casa[0]])), 'rechaza latitud y longitud al revés')
+  ok(/denied|permiso/.test(await intentaCon(['orion.ver'], 'select registrar_pernoctas()')), 'el personal no puede correr la tarea')
+  ok(/denied|row-level/.test(await intentaCon(['conductores.editar'], "insert into pernoctas (renta_id, fecha, lat, lng, parada_lat, parada_lng, parada_desde) values ($1, '2027-01-10', 21, -89, 21, -89, now())", [renta])), 'ni escribir pernoctas')
+
+  // Reglas de la app.
+  const hogar = { lat: casa[0], lng: casa[1] }
+  const n = (date, p, minutes = 400, lastReport = undefined) => ({ rentalId: 'r1', date, lat: p[0], lng: p[1], minutes, lastReport })
+  const chk = (nights, home = hogar, now = '2027-01-15T09:00:00-06:00') =>
+    demo.homeCheck({ rentals: [{ id: 'r1', driverId: 'd1', vehicleId: 'vx', status: 'activa' }], nights, gps: [{ vehicleId: 'vx' }] }, { id: 'd1', home }, '2027-01-15', Date.parse(now))
+  const st = (x) => demo.nightStatus(x, hogar).status
+  ok(st(n('2027-01-14', [21.002, -89.6])) === 'en_casa' && st(n('2027-01-14', [21.004, -89.6])) === 'fuera' && st(n('2027-01-14', casa, 0)) === 'sin_senal'
+     && st(n('2027-01-14', casa, 100, '2027-01-15T07:58:00-06:00')) === 'en_movimiento' && demo.nightStatus(n('2027-01-14', casa)).status === 'sin_ubicar',
+    'cada noche: en casa hasta 300 m, fuera, sin señal, en movimiento o sin ubicar')
+  const dias = ['2027-01-12', '2027-01-13', '2027-01-14']
+  ok(chk(dias.map((d) => n(d, casa))).level === 'comprobada' && chk(dias.map((d) => n(d, lejos))).level === 'no_coincide'
+     && chk([n(dias[2], lejos)]).level === 'por_comprobar' && chk(dias.map((d) => n(d, casa)), null).level === 'sin_ubicar'
+     && chk(['2027-01-01', '2027-01-02', '2027-01-03'].map((d) => n(d, casa))).level === 'por_comprobar',
+    'el domicilio se comprueba con las noches de la última semana')
+  ok(chk([n(dias[2], lejos)], hogar, '2027-01-15T07:00:00-06:00').nights.length === 0, 'la noche en curso no se juzga antes de las 08:00')
+  ok(chk([n(dias[1], lejos), n(dias[2], casa)], hogar, '2027-01-15T07:00:00-06:00').last?.date === dias[1] && chk([n(dias[2], casa)]).last?.date === dias[2],
+    'la última noche es la última que ya terminó')
+}
+
 await db.close()
 console.log(fallas ? `\n${fallas} verificaciones fallaron` : '\nTodo en orden')
 process.exit(fallas ? 1 : 0)

@@ -998,3 +998,11 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-3)
 /* Modo oscuro: los mosaicos de OpenStreetMap se invierten para no deslumbrar. */
 [data-theme="dark"] .gps-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.6); }
 .row-selected td { background: var(--surface-2); }
+
+/* Casa del conductor y noches (HomeMap) */
+.gps-map-pick .leaflet-container { cursor: crosshair; }
+.home-area { stroke: var(--accent); stroke-width: 1.5; fill: var(--accent); fill-opacity: .1; }
+.home-dot { fill: var(--accent); }
+.night-green { fill: var(--green); }
+.night-red { fill: var(--red); }
+.night-gray { fill: var(--muted); }

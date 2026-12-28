@@ -220,6 +220,10 @@ export type Database = {
       }
       conductores: {
         Row: {
+          casa_lat: number | null
+          casa_lng: number | null
+          casa_ubicada_en: string | null
+          casa_ubicada_por: string | null
           motivo_veto: string | null
           vetado_en: string | null
           vetado_por: string | null
@@ -236,6 +240,10 @@ export type Database = {
           telefono: string
         }
         Insert: {
+          casa_lat?: number | null
+          casa_lng?: number | null
+          casa_ubicada_en?: string | null
+          casa_ubicada_por?: string | null
           motivo_veto?: string | null
           vetado_en?: string | null
           vetado_por?: string | null
@@ -252,6 +260,10 @@ export type Database = {
           telefono?: string
         }
         Update: {
+          casa_lat?: number | null
+          casa_lng?: number | null
+          casa_ubicada_en?: string | null
+          casa_ubicada_por?: string | null
           motivo_veto?: string | null
           vetado_en?: string | null
           vetado_por?: string | null
@@ -887,6 +899,50 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_saldos_rentas"
             referencedColumns: ["renta_id"]
+          },
+        ]
+      }
+      pernoctas: {
+        Row: {
+          fecha: string
+          lat: number
+          lng: number
+          minutos: number
+          parada_desde: string
+          parada_lat: number
+          parada_lng: number
+          renta_id: string
+          ultimo_reporte: string | null
+        }
+        Insert: {
+          fecha: string
+          lat: number
+          lng: number
+          minutos?: number
+          parada_desde: string
+          parada_lat: number
+          parada_lng: number
+          renta_id: string
+          ultimo_reporte?: string | null
+        }
+        Update: {
+          fecha?: string
+          lat?: number
+          lng?: number
+          minutos?: number
+          parada_desde?: string
+          parada_lat?: number
+          parada_lng?: number
+          renta_id?: string
+          ultimo_reporte?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pernoctas_renta_id_fkey"
+            columns: ["renta_id"]
+            isOneToOne: false
+            referencedRelation: "rentas"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1832,6 +1888,10 @@ export type Database = {
       }
       validar_usuario: {
         Args: { p_id: string; p_permisos: string[]; p_rol: string }
+        Returns: undefined
+      }
+      ubicar_casa: {
+        Args: { p_conductor_id: string; p_lat: number; p_lng: number }
         Returns: undefined
       }
     }

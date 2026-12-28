@@ -1,8 +1,9 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '../data/store'
-import { Badge, Card, Empty, PageHeader, Stat, StatusBadge } from '../components/ui'
+import { Badge, Card, Empty, PageHeader, Stat, StatusBadge, Tabs } from '../components/ui'
 import { CapturedKm, OrionKm, hace, lastReading } from '../components/gps'
+import { SleepCard } from '../components/DriverHome'
 import type { MapPoint } from '../components/GpsMap'
 import { fechaHora, km } from '../lib/format'
 import { inFleet } from '../lib/calc'
@@ -16,6 +17,9 @@ const unitOrder = (a?: string, b?: string) => (a ?? '~').localeCompare(b ?? '~',
 export default function Orion() {
   const { data } = useStore()
   const { orion, gps } = data
+  // ?tab=noches abre directo esa pestaña (así llega el aviso del dashboard).
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<'vivo' | 'noches'>(params.get('tab') === 'noches' ? 'noches' : 'vivo')
   const [estado, setEstado] = useState<GpsStatus | ''>('')
   const vehicle = new Map(data.vehicles.map((v) => [v.id, v]))
 
@@ -53,6 +57,10 @@ export default function Orion() {
         <Stat label="Sin señal" value={count('sin_senal')} tone={count('sin_senal') ? 'red' : undefined} icon="signal" />
       </div>
 
+      <Tabs value={tab} onChange={setTab} tabs={[['vivo', 'En vivo'], ['noches', 'Dónde durmieron']]} />
+      {tab === 'noches' && <SleepCard />}
+
+      {tab === 'vivo' && <>
       <Card tour="mapa" title={`Flota con GPS (${linked.length})`}
         actions={<Select<GpsStatus | ''> label="Estado GPS" prefix="Estado" tour="filtro-gps" value={estado} onChange={setEstado}
           options={[{ value: '', label: 'Todos' }, { value: 'movimiento', label: 'En movimiento' }, { value: 'encendido', label: 'Motor encendido' },
@@ -113,6 +121,7 @@ export default function Orion() {
           )}
         </Card>
       </div>
+      </>}
     </>
   )
 }

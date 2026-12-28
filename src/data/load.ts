@@ -1,12 +1,13 @@
 // Lee las tablas de Supabase y las convierte al modelo de la app (src/data/types.ts).
 // Lo que el RLS no deja ver (lo de un módulo sin su permiso "ver") llega vacío: la app no falla, solo no lo muestra.
+import { TODAY, addDays } from '../lib/format'
 import { all, BUCKET, friendly, must, supabase } from '../lib/supabase'
 import type { Json } from '../lib/database.types'
 import type { AuditEntry, AuditFilter, AuditOp, Data, DocType, Driver, GpsPosition, GpsStatus, PhotoRef, Rental, Tire, User } from './types'
 
 export const EMPTY: Data = {
   users: [], vehicles: [], drivers: [], rentals: [], charges: [], payments: [], mileage: [], services: [],
-  incidents: [], inspections: [], expenses: [], orion: { status: 'pendiente', syncs: [] }, gps: [], serviceTypes: [], templates: [], policies: [], fineChecks: [],
+  incidents: [], inspections: [], expenses: [], orion: { status: 'pendiente', syncs: [] }, gps: [], serviceTypes: [], templates: [], policies: [], fineChecks: [], nights: [],
 }
 
 const DOC_TYPES: DocType[] = ['ine', 'licencia', 'no_penales', 'domicilio', 'referencias']
@@ -61,7 +62,7 @@ export async function loadData(): Promise<Data> {
   const fotos = 'fotos(id, etiqueta, con_danio, orden, archivos(clave))'
   const [
     usuarios, vehiculos, llantas, conductores, rentasBasicas, rentas, cargos, pagos, km, servicios,
-    incidentes, inspecciones, gastos, orion, tipos, precios, gps, plantillas, polizas, revisiones,
+    incidentes, inspecciones, gastos, orion, tipos, precios, gps, plantillas, polizas, revisiones, pernoctas,
   ] = await Promise.all([
     all((a, b) => supabase.from('usuarios').select('id, nombre, correo, rol, permisos, activo').order('nombre').range(a, b)),
     // Sin precio_compra: solo lo lee quien tiene el permiso de finanzas, con precios_compra().
@@ -87,6 +88,8 @@ export async function loadData(): Promise<Data> {
     supabase.from('plantillas_permisos').select('*').order('orden').then(must),
     all((a, b) => supabase.from('polizas').select('*, archivos(clave)').order('id').range(a, b)),
     all((a, b) => supabase.from('revisiones_multas').select('*').order('id').range(a, b)),
+    all((a, b) => supabase.from('pernoctas').select('renta_id, fecha, lat, lng, minutos, ultimo_reporte')
+      .gte('fecha', addDays(TODAY, -30)).order('fecha').order('renta_id').range(a, b)),
   ])
   const precio = new Map(precios.map((p) => [p.vehiculo_id, p.precio_compra ?? 0]))
 
@@ -134,6 +137,7 @@ export async function loadData(): Promise<Data> {
     drivers: conductores.map((c): Driver => ({
       id: c.id, name: c.nombre, phone: c.telefono, email: c.correo ?? undefined, curp: c.curp ?? '', address: c.domicilio,
       licenseNumber: c.licencia_numero ?? '', licenseExpires: c.licencia_vence ?? '', notes: c.notas, createdAt: c.creado_en.slice(0, 10),
+      home: c.casa_lat != null && c.casa_lng != null ? { lat: c.casa_lat, lng: c.casa_lng, userId: c.casa_ubicada_por ?? '', at: c.casa_ubicada_en ?? '' } : undefined,
       blacklisted: c.vetado_en ? { reason: c.motivo_veto ?? '', userId: c.vetado_por ?? '', at: c.vetado_en } : undefined,
       references: [...c.referencias_conductor].sort((a, b) => a.orden - b.orden).map((r) => ({ name: r.nombre, relation: r.parentesco, phone: r.telefono })),
       documents: DOC_TYPES.map((type) => {
@@ -193,6 +197,7 @@ export async function loadData(): Promise<Data> {
       id: x.id, vehicleId: x.vehiculo_id, date: x.fecha, rentalId: x.renta_id ?? undefined, returned: x.renta_estado === 'finalizada',
       userId: x.registrado_por ?? '',
     })),
+    nights: pernoctas.map((n) => ({ rentalId: n.renta_id, date: n.fecha, lat: n.lat, lng: n.lng, minutes: n.minutos, lastReport: n.ultimo_reporte ?? undefined })),
     policies: polizas.map((p) => ({
       id: p.id, vehicleId: p.vehiculo_id, insurer: p.aseguradora, number: p.numero, coverage: p.cobertura as Data['policies'][number]['coverage'],
       start: p.vigencia_inicio, end: p.vigencia_fin, claimsPhone: p.telefono_siniestros, notes: p.notas, fileKey: p.archivos?.clave,

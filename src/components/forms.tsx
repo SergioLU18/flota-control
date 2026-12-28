@@ -178,7 +178,7 @@ export function DriverForm({ driver, onDone }: { driver?: Driver; onDone: (id: s
       <Field label="CURP" hint={curpMatch ? <span className="neg">Ya está registrada: {curpMatch.name}</span> : undefined}>
         <input value={d.curp} onChange={(e) => set('curp', e.target.value.toUpperCase())} maxLength={18} />
       </Field>
-      <Field label="Domicilio"><input value={d.address} onChange={(e) => set('address', e.target.value)} /></Field>
+      <Field label="Domicilio" hint={driver?.home && d.address.trim().toLowerCase() !== driver.address.trim().toLowerCase() ? 'Al cambiarlo se borra su casa del mapa: vuelve a ubicarla en "Dónde duerme".' : undefined}><input value={d.address} onChange={(e) => set('address', e.target.value)} /></Field>
       <Field label="Núm. de licencia"><input value={d.licenseNumber} onChange={(e) => set('licenseNumber', e.target.value)} /></Field>
       <Field label="Vigencia de licencia"><DatePicker label="Vigencia de licencia" value={d.licenseExpires} onChange={(x) => set('licenseExpires', x)} clearable placeholder="Sin capturar" /></Field>
       {d.references.map((r, i) => (

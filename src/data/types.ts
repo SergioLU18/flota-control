@@ -96,6 +96,8 @@ export interface Reference {
   phone: string
 }
 
+export interface LatLng { lat: number; lng: number }
+
 export interface Driver {
   id: string
   name: string
@@ -109,6 +111,8 @@ export interface Driver {
   references: Reference[]
   notes?: string
   createdAt: string
+  /** Su casa en el mapa, para comprobar con el GPS que ahí duerme el coche. Se borra si cambia el domicilio. */
+  home?: LatLng & { userId: string; at: string }
   /** Lista negra propia: no se le puede rentar. */
   blacklisted?: { reason: string; userId: string; at: string }
 }
@@ -310,6 +314,16 @@ export interface GpsPosition {
   engineBlocked?: boolean
 }
 
+/** Dónde durmió un coche rentado: su parada más larga entre las 22:00 y las 08:00, según Orión. */
+export interface Night extends LatLng {
+  rentalId: string
+  /** El día en que empieza la noche. */
+  date: string
+  minutes: number
+  /** Último reporte del equipo hasta el final de la noche (ISO). */
+  lastReport?: string
+}
+
 export interface OrionState {
   status: 'pendiente' | 'conectado' | 'error'
   lastSync?: string
@@ -344,4 +358,6 @@ export interface Data {
   templates: PermissionTemplate[]
   policies: Policy[]
   fineChecks: FineCheck[]
+  /** Últimos 30 días. */
+  nights: Night[]
 }

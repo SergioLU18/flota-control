@@ -1,5 +1,5 @@
 // Reglas de negocio derivadas. En producción vivirían en el backend (servicios/consultas SQL).
-import type { Coverage, Data, DocType, Driver, GpsPosition, MileageRecord, Permission, Policy, Rental, Service, Vehicle } from '../data/types'
+import type { Coverage, Data, DocType, Driver, GpsPosition, LatLng, MileageRecord, Night, Permission, Policy, Rental, Service, Vehicle } from '../data/types'
 import { CURRENT_MONDAY, TODAY, addDays, diffDays, fecha, mondayOf } from './format'
 
 export const MAINTENANCE_INTERVAL = 10000
@@ -133,6 +133,8 @@ export function driverWarnings(d: Data, dr: Driver): string[] {
   if (ls === 'vencida') out.push(`Licencia vencida (${fecha(dr.licenseExpires)})`)
   else if (ls === 'por_vencer') out.push(`La licencia vence el ${fecha(dr.licenseExpires)}`)
   else if (ls === 'sin_fecha') out.push('No tiene capturada la vigencia de la licencia')
+  if (!dr.home) out.push('Su casa no está ubicada en el mapa: no se puede comprobar dónde duerme el coche')
+  else if (homeCheck(d, dr).level === 'no_coincide') out.push('Últimamente el coche no dormía en su domicilio')
   const missing = dr.documents.filter((x) => !x.uploaded && !REQUIRED_DOCS.includes(x.type)).length
   if (missing) out.push(`Le falta${missing > 1 ? 'n' : ''} ${missing} documento${missing > 1 ? 's' : ''} más del expediente`)
   const bal = driverBalance(d, dr.id).balance
@@ -211,10 +213,86 @@ export function fineReviews(d: Pick<Data, 'vehicles' | 'rentals' | 'fineChecks'>
   })
 }
 
+// ---------- Dónde duermen los coches ----------
+/** A esta distancia de la casa todavía cuenta como "en su casa": estacionamientos, la otra cuadra y el error del GPS. */
+export const HOME_RADIUS = 300
+/** Parada mínima para decir que durmió ahí. */
+const SLEEP_MINUTES = 180
+/** Más lejos que esto, una sola noche fuera ya es urgente. */
+const FAR_METERS = 5000
+
+/** Metros entre dos puntos. */
+export function meters(a: LatLng, b: LatLng) {
+  const rad = Math.PI / 180
+  const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2
+    + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+export const distancia = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`)
+
+export type NightStatus = 'en_casa' | 'fuera' | 'sin_senal' | 'en_movimiento' | 'sin_ubicar'
+/** La noche termina a las 08:00 (UTC−6 todo el año); antes todavía no se juzga. */
+const nightEnd = (date: string) => Date.parse(`${addDays(date, 1)}T08:00:00-06:00`)
+
+/** La última noche que ya terminó: la de ayer o, antes de las 08:00, la de antier. */
+export const lastNight = (today = TODAY, now = Date.now()) => addDays(today, nightEnd(addDays(today, -1)) <= now ? -1 : -2)
+
+/** `distance`: de la casa a donde durmió o, sin señal, a su última posición conocida. */
+export function nightStatus(n: Night, home?: LatLng): { status: NightStatus; distance?: number } {
+  const distance = home && meters(home, n)
+  if (n.minutes < SLEEP_MINUTES) {
+    const silent = !n.lastReport || nightEnd(n.date) - Date.parse(n.lastReport) >= SLEEP_MINUTES * 60_000
+    return { status: silent ? 'sin_senal' : 'en_movimiento', distance }
+  }
+  return { status: distance == null ? 'sin_ubicar' : distance <= HOME_RADIUS ? 'en_casa' : 'fuera', distance }
+}
+
+export type HomeLevel = 'comprobada' | 'no_coincide' | 'por_comprobar' | 'sin_ubicar' | 'sin_gps'
+/**
+ * ¿El coche duerme en la casa del conductor? Con las últimas 7 noches: `comprobada` con 3 o más en su casa y sin que
+ * ganen las de fuera; `no_coincide` con 2 o más fuera y mayoría fuera. Lo demás está por comprobar.
+ * `nights`: todas las que hay (30 días), de la más reciente a la más vieja.
+ */
+export function homeCheck(d: Pick<Data, 'rentals' | 'nights' | 'gps'>, dr: Driver, today = TODAY, now = Date.now()) {
+  const rentals = d.rentals.filter((r) => r.driverId === dr.id)
+  const ids = new Set(rentals.map((r) => r.id))
+  const nights = d.nights.filter((n) => ids.has(n.rentalId) && nightEnd(n.date) <= now)
+    .sort((a, b) => b.date.localeCompare(a.date)).map((n) => ({ ...n, ...nightStatus(n, dr.home) }))
+  const week = nights.filter((n) => n.date > addDays(lastNight(today, now), -7))
+  const home = week.filter((n) => n.status === 'en_casa').length
+  const away = week.filter((n) => n.status === 'fuera').length
+  const active = rentals.find((r) => r.status === 'activa')
+  const noGps = !!active && !d.gps.some((g) => g.vehicleId === active.vehicleId)
+  const level: HomeLevel = !dr.home ? 'sin_ubicar'
+    : away >= 2 && away > home ? 'no_coincide'
+    : home >= 3 && home >= away ? 'comprobada'
+    : noGps ? 'sin_gps' : 'por_comprobar'
+  return { level, home, away, nights, last: nights.find((n) => n.date === lastNight(today, now)) }
+}
+
 /** Avisos internos que se muestran en el dashboard. `perm`: además de poder abrir `to`, lo que hace falta para verlo. */
 export function alerts(d: Data) {
   const out: { level: 'alta' | 'media'; text: string; to: string; perm?: Permission }[] = []
-  // Las multas van primero: el dashboard solo muestra los primeros avisos.
+  // El dashboard solo muestra los primeros avisos: primero dónde durmieron los coches (riesgo de robo) y luego las multas.
+  let unlocated = 0
+  d.rentals.filter((r) => r.status === 'activa').forEach((r) => {
+    const dr = d.drivers.find((x) => x.id === r.driverId)
+    const v = d.vehicles.find((x) => x.id === r.vehicleId)
+    if (!dr || !v) return
+    if (!dr.home) unlocated++
+    const c = homeCheck(d, dr)
+    const last = c.last?.rentalId === r.id ? c.last : undefined
+    const who = `${carName(v)} (${dr.name})`
+    const far = last?.distance != null ? distancia(last.distance) : ''
+    const to = `/conductores/${dr.id}?tab=casa`
+    if (last?.status === 'sin_senal') {
+      const atHome = last.distance != null && last.distance <= HOME_RADIUS
+      out.push({ level: atHome ? 'media' : 'alta', to, text: `${who}: el GPS dejó de reportar la noche del ${fecha(last.date)}; ${atHome ? 'lo último fue en su casa' : far ? `lo último fue a ${far} de su casa` : 'revisa su última ubicación'}` })
+    } else if (c.level === 'no_coincide') out.push({ level: 'alta', to, text: `${who}: no duerme en el domicilio que dio (${c.away} de ${c.home + c.away} noches fuera)` })
+    else if (last?.status === 'fuera') out.push({ level: last.distance! > FAR_METERS ? 'alta' : 'media', to, text: `${who}: la noche del ${fecha(last.date)} durmió a ${far} de su casa` })
+  })
+  if (unlocated) out.push({ level: 'media', to: '/orion?tab=noches', perm: 'conductores.editar', text: `${unlocated} conductor${unlocated === 1 ? '' : 'es'} con coche sin su casa ubicada en el mapa` })
+  // Las multas.
   const fines = fineReviews(d)
   const toFines = { level: 'alta' as const, to: '/incidentes?tab=multas', perm: 'incidentes.editar' as const }
   const weekly = fines.filter((x) => x.weekly).length

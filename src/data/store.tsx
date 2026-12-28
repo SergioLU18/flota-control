@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js'
 import { BUCKET, must, supabase } from '../lib/supabase'
 import { EMPTY, loadAudit, loadAuditAll, loadData, loadGps, loadProfile } from './load'
-import type { Charge, Data, DocType, Driver, Expense, Incident, Inspection, Payment, PermissionTemplate, PhotoRef, Policy, Rental, Service, ServiceType, Tire, User, Vehicle } from './types'
+import type { Charge, Data, DocType, Driver, Expense, Incident, Inspection, LatLng, Payment, PermissionTemplate, PhotoRef, Policy, Rental, Service, ServiceType, Tire, User, Vehicle } from './types'
 import { TODAY, nowIso, todayInMerida } from '../lib/format'
 import type { Json } from '../lib/database.types'
 
@@ -160,6 +160,11 @@ function useStoreValue() {
       },
       p_referencias: d.references.map((r) => ({ nombre: r.name.trim(), parentesco: r.relation, telefono: r.phone })),
     }))),
+
+    /** Permiso "conductores.editar". Marca en el mapa la casa del conductor, para compararla con dónde duerme el coche. */
+    setDriverHome: (id: string, home: LatLng) => write(async () => {
+      must(await supabase.rpc('ubicar_casa', { p_conductor_id: id, p_lat: home.lat, p_lng: home.lng }))
+    }),
 
     /** Sube un documento del expediente. Reemplaza al vigente de ese tipo; el archivo anterior se conserva. */
     uploadDriverDocument: (driverId: string, type: DocType, file: File, expires?: string) => write(async () => {

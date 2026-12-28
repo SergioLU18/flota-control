@@ -85,7 +85,7 @@ Para cargarlo en Supabase se necesita que ya exista un admin activo (paso 5). Lo
 | 1. Usuarios | `usuarios` (perfil ligado a `auth.users`), `auditoria` |
 | 2. Flota | `vehiculos`, `llantas` |
 | 3. Conductores | `conductores`, `referencias_conductor`, `documentos_conductor` |
-| 4. Rentas | `rentas` |
+| 4. Rentas | `rentas`, `pernoctas` (dónde durmió cada coche rentado; la llena el cron `pernoctas`) |
 | 5. Cobranza | `cargos`, `pagos` |
 | 6. Kilometraje y mantenimiento | `registros_km`, `servicios`, `tipos_servicio` |
 | 7–8. Incidentes e inspecciones | `incidentes`, `inspecciones`, `fotos`, `revisiones_multas` |

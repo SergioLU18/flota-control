@@ -333,7 +333,7 @@ export const audit: AuditEntry[] = auditRaw
   .map(({ t, ...a }, i, all) => ({ ...a, id: String(all.length - i), at: new Date(t).toISOString() }))
 
 export const seed: Data = {
-  users, vehicles, drivers, rentals, charges, payments, mileage, services, incidents, inspections, expenses, templates, policies, fineChecks: [],
+  users, vehicles, drivers, rentals, charges, payments, mileage, services, incidents, inspections, expenses, templates, policies, fineChecks: [], nights: [],
   orion: { status: 'conectado', lastSync: `${TODAY}T11:56:00-06:00`, syncs: [] },
   // Posiciones de ejemplo: el odómetro de Orión va adelante del km capturado (o atrás, en los que se instaló tarde).
   gps: [
