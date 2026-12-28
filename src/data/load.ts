@@ -6,7 +6,7 @@ import type { AuditEntry, AuditFilter, AuditOp, Data, DocType, Driver, GpsPositi
 
 export const EMPTY: Data = {
   users: [], vehicles: [], drivers: [], rentals: [], charges: [], payments: [], mileage: [], services: [],
-  incidents: [], inspections: [], expenses: [], orion: { status: 'pendiente', syncs: [] }, gps: [], serviceTypes: [], templates: [], policies: [],
+  incidents: [], inspections: [], expenses: [], orion: { status: 'pendiente', syncs: [] }, gps: [], serviceTypes: [], templates: [], policies: [], fineChecks: [],
 }
 
 const DOC_TYPES: DocType[] = ['ine', 'licencia', 'no_penales', 'domicilio', 'referencias']
@@ -61,7 +61,7 @@ export async function loadData(): Promise<Data> {
   const fotos = 'fotos(id, etiqueta, con_danio, orden, archivos(clave))'
   const [
     usuarios, vehiculos, llantas, conductores, rentasBasicas, rentas, cargos, pagos, km, servicios,
-    incidentes, inspecciones, gastos, orion, tipos, precios, gps, plantillas, polizas,
+    incidentes, inspecciones, gastos, orion, tipos, precios, gps, plantillas, polizas, revisiones,
   ] = await Promise.all([
     all((a, b) => supabase.from('usuarios').select('id, nombre, correo, rol, permisos, activo').order('nombre').range(a, b)),
     // Sin precio_compra: solo lo lee quien tiene el permiso de finanzas, con precios_compra().
@@ -86,6 +86,7 @@ export async function loadData(): Promise<Data> {
     loadGps(),
     supabase.from('plantillas_permisos').select('*').order('orden').then(must),
     all((a, b) => supabase.from('polizas').select('*, archivos(clave)').order('id').range(a, b)),
+    all((a, b) => supabase.from('revisiones_multas').select('*').order('id').range(a, b)),
   ])
   const precio = new Map(precios.map((p) => [p.vehiculo_id, p.precio_compra ?? 0]))
 
@@ -186,6 +187,10 @@ export async function loadData(): Promise<Data> {
     serviceTypes: tipos.map((t) => ({ id: t.id, name: t.nombre, resetsCounter: t.reinicia_contador, hint: t.descripcion, active: t.activo, order: t.orden })),
     templates: plantillas.map((t) => ({
       id: t.id, name: t.nombre, description: t.descripcion, permissions: t.permisos as User['permissions'], active: t.activa,
+    })),
+    fineChecks: revisiones.map((x) => ({
+      id: x.id, vehicleId: x.vehiculo_id, date: x.fecha, rentalId: x.renta_id ?? undefined, returned: x.renta_estado === 'finalizada',
+      userId: x.registrado_por ?? '',
     })),
     policies: polizas.map((p) => ({
       id: p.id, vehicleId: p.vehiculo_id, insurer: p.aseguradora, number: p.numero, coverage: p.cobertura as Data['policies'][number]['coverage'],

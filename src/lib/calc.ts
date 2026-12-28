@@ -1,6 +1,6 @@
 // Reglas de negocio derivadas. En producción vivirían en el backend (servicios/consultas SQL).
 import type { Coverage, Data, DocType, Driver, GpsPosition, MileageRecord, Permission, Policy, Rental, Service, Vehicle } from '../data/types'
-import { CURRENT_MONDAY, TODAY, addDays, diffDays, fecha } from './format'
+import { CURRENT_MONDAY, TODAY, addDays, diffDays, fecha, mondayOf } from './format'
 
 export const MAINTENANCE_INTERVAL = 10000
 export const MAINTENANCE_WARN = 9000
@@ -183,9 +183,42 @@ export function insuranceText(s: InsuranceStatus) {
 /** Coches que siguen en la flota (los dados de baja solo cuentan para historial y finanzas). */
 export const inFleet = (v: Vehicle) => v.status !== 'baja'
 
+// ---------- Revisión de multas ----------
+/** Días que se recuerda la entrega o la devolución de un coche; después lo cubre la revisión semanal. */
+export const FINE_EVENT_DAYS = 7
+
+/**
+ * Coches a los que hay que revisarles multas. `weekly`: no se han revisado desde el lunes. `event`: se entregó o se
+ * devolvió hace poco y no se ha revisado desde entonces (aunque ya se hubiera revisado esa semana).
+ */
+export function fineReviews(d: Pick<Data, 'vehicles' | 'rentals' | 'fineChecks'>, today = TODAY) {
+  const monday = mondayOf(today)
+  return d.vehicles.filter(inFleet).map((v) => {
+    const checks = d.fineChecks.filter((c) => c.vehicleId === v.id)
+    const last = checks.map((c) => c.date).sort().pop()
+    // La última renta manda: si el coche ya se volvió a entregar, revisarlo ahora cubre también la devolución anterior.
+    const rental = d.rentals.filter((r) => r.vehicleId === v.id).sort((a, b) =>
+      Number(b.status === 'activa') - Number(a.status === 'activa') || b.startDate.localeCompare(a.startDate) || (b.endDate ?? '').localeCompare(a.endDate ?? ''))[0]
+    const kind: 'entrega' | 'devolucion' = rental?.endDate ? 'devolucion' : 'entrega'
+    const date = rental && (rental.endDate ?? rental.startDate)
+    const recent = !!date && diffDays(today, date) <= FINE_EVENT_DAYS
+    const done = checks.some((c) => c.rentalId === rental?.id && (kind === 'entrega' || c.returned))
+    const event = rental && date && recent && !done ? { kind, date, driverId: rental.driverId } : undefined
+    return { vehicle: v, last, weekly: !last || last < monday, event }
+  })
+}
+
 /** Avisos internos que se muestran en el dashboard. `perm`: además de poder abrir `to`, lo que hace falta para verlo. */
 export function alerts(d: Data) {
   const out: { level: 'alta' | 'media'; text: string; to: string; perm?: Permission }[] = []
+  // Las multas van primero: el dashboard solo muestra los primeros avisos.
+  const fines = fineReviews(d)
+  const toFines = { level: 'alta' as const, to: '/incidentes?tab=multas', perm: 'incidentes.editar' as const }
+  const weekly = fines.filter((x) => x.weekly).length
+  if (weekly) out.push({ ...toFines, text: `Revisión semanal de multas: falta${weekly === 1 ? '' : 'n'} ${weekly} coche${weekly === 1 ? '' : 's'}` })
+  fines.forEach(({ vehicle: v, event }) => {
+    if (event) out.push({ ...toFines, text: `${carName(v)} ${v.plates}: revisar multas, se ${event.kind === 'entrega' ? 'entregó' : 'devolvió'} el ${fecha(event.date)}` })
+  })
   d.vehicles.filter(inFleet).forEach((v) => {
     const m = maintenanceStatus(v, d.services, d.mileage, d.gps)
     if (m.level === 'vencido') out.push({ level: 'alta', text: `${carName(v)} ${v.plates}: servicio vencido (${m.since.toLocaleString('es-MX')} km desde el último${m.by === 'orion' ? ', según Orión' : ''})`, to: `/flota/${v.id}` })

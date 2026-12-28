@@ -231,13 +231,33 @@ function DriverWarnings({ driver }: { driver?: Driver }) {
   )
 }
 
+/**
+ * Recordatorio de multas al entregar o recibir un coche. Quien puede marcarlo lo hace aquí mismo; si no, el aviso
+ * queda en el dashboard hasta que alguien revise.
+ */
+function FinesReminder({ vehicleId, kind, checked, onChange }: { vehicleId: string; kind: 'entrega' | 'devolucion'; checked: boolean; onChange: (v: boolean) => void }) {
+  const { data, user } = useStore()
+  const last = data.fineChecks.filter((c) => c.vehicleId === vehicleId).map((c) => c.date).sort().pop()
+  return (
+    <>
+      <div className="banner banner-amber field-full" style={{ margin: 0 }}>
+        <span><b>Revisa las multas del coche.</b> {kind === 'entrega'
+          ? 'Las que ya tenga no son del conductor que lo recibe.'
+          : 'Si tiene, agrega antes el cargo al conductor para poder descontarlo del depósito.'}
+          {can(user, 'incidentes.ver') && (last ? ` Última revisión: ${fecha(last)}.` : ' No se ha revisado.')}</span>
+      </div>
+      {can(user, 'incidentes.editar') && <label className="check field-full"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> Ya revisé las multas</label>}
+    </>
+  )
+}
+
 export function StartRentalForm({ vehicleId, driverId, onDone }: { vehicleId?: string; driverId?: string; onDone: () => void }) {
-  const { data, user, startRental } = useStore()
+  const { data, user, startRental, markFinesChecked } = useStore()
   const nav = useNavigate()
   const available = data.vehicles.filter((v) => v.status === 'disponible')
   const eligible = data.drivers.filter((d) => !d.blacklisted && !activeRentalOfDriver(data, d.id))
   const canInspect = can(user, 'inspecciones.editar')
-  const [f, setF] = useState({ vehicleId: vehicleId ?? available[0]?.id ?? '', driverId: driverId ?? '', startDate: TODAY, weeklyRate: 3000, deposit: 5000, startKm: 0, inspect: canInspect })
+  const [f, setF] = useState({ vehicleId: vehicleId ?? available[0]?.id ?? '', driverId: driverId ?? '', startDate: TODAY, weeklyRate: 3000, deposit: 5000, startKm: 0, inspect: canInspect, fines: false })
   const [error, setError] = useState('')
   const v = data.vehicles.find((x) => x.id === f.vehicleId)
   const driver = data.drivers.find((x) => x.id === f.driverId)
@@ -251,11 +271,13 @@ export function StartRentalForm({ vehicleId, driverId, onDone }: { vehicleId?: s
       if (startKm < v.currentKm) return setError(`El km de entrega no puede ser menor al último registrado (${v.currentKm.toLocaleString('es-MX')} km).`)
       setError('')
       const id = await startRental({ vehicleId: v.id, driverId: driver.id, startDate: f.startDate, weeklyRate: f.weeklyRate, deposit: f.deposit, startKm })
+      // La renta ya quedó: si esto falla no se reporta (reintentar la duplicaría) y el aviso sigue en el dashboard.
+      if (f.fines) await markFinesChecked([v.id]).catch(() => {})
       onDone()
       if (f.inspect) nav(`/inspecciones/nueva?vehiculo=${v.id}&tipo=entrega&renta=${id}`)
     }}>
       <Field label="Coche (solo disponibles)" full>
-        <Select label="Coche" value={f.vehicleId} onChange={(id) => setF({ ...f, vehicleId: id, startKm: 0 })} options={vehicleOptions(available)} placeholder="No hay coches disponibles" />
+        <Select label="Coche" value={f.vehicleId} onChange={(id) => setF({ ...f, vehicleId: id, startKm: 0, fines: false })} options={vehicleOptions(available)} placeholder="No hay coches disponibles" />
       </Field>
       <Field label="Conductor" full hint="Solo conductores sin renta activa">
         <Select label="Conductor" value={f.driverId} onChange={(id) => setF({ ...f, driverId: id })} placeholder="Elige al conductor…"
@@ -263,6 +285,7 @@ export function StartRentalForm({ vehicleId, driverId, onDone }: { vehicleId?: s
       </Field>
       <DriverWarnings driver={driver} />
       <InsuranceWarning vehicleId={v?.id} />
+      {v && <FinesReminder vehicleId={v.id} kind="entrega" checked={f.fines} onChange={(fines) => setF({ ...f, fines })} />}
       <Field label="Fecha de inicio"><DatePicker label="Fecha de inicio" value={f.startDate} onChange={(startDate) => setF({ ...f, startDate })} /></Field>
       {v ? <KmInput label="Km de entrega" vehicle={v} value={f.startKm} onChange={(startKm) => setF({ ...f, startKm })} /> : <Field label="Km de entrega"><input disabled /></Field>}
       <Field label="Tarifa semanal (MXN)"><MoneyInput value={f.weeklyRate} onChange={(n) => setF({ ...f, weeklyRate: n })} /></Field>
@@ -273,13 +296,13 @@ export function StartRentalForm({ vehicleId, driverId, onDone }: { vehicleId?: s
 }
 
 export function EndRentalForm({ rental, onDone }: { rental: Rental; onDone: () => void }) {
-  const { data, user, endRental } = useStore()
+  const { data, user, endRental, markFinesChecked } = useStore()
   const nav = useNavigate()
   const v = data.vehicles.find((x) => x.id === rental.vehicleId)!
   const bal = rentalBalance(data, rental.id).balance
   const left = depositLeft(data, rental)
   const canInspect = can(user, 'inspecciones.editar')
-  const [f, setF] = useState({ endDate: TODAY, endKm: 0, deposit: (bal > 0 && left > 0 ? 'aplicado' : 'devuelto') as Rental['depositStatus'], inspect: canInspect })
+  const [f, setF] = useState({ endDate: TODAY, endKm: 0, deposit: (bal > 0 && left > 0 ? 'aplicado' : 'devuelto') as Rental['depositStatus'], inspect: canInspect, fines: false })
   const [error, setError] = useState('')
   // Aproximado: al finalizar, la base todavía cobra las semanas que hayan empezado antes de la fecha de fin.
   const applies = Math.min(left, Math.max(0, bal))
@@ -289,10 +312,13 @@ export function EndRentalForm({ rental, onDone }: { rental: Rental; onDone: () =
       if (endKm < rental.startKm) return setError(`El km de devolución no puede ser menor al de entrega (${rental.startKm.toLocaleString('es-MX')} km).`)
       if (endKm < v.currentKm) return setError(`El km de devolución no puede ser menor al último registrado (${v.currentKm.toLocaleString('es-MX')} km).`)
       setError('')
-      await endRental(rental.id, f.endDate, endKm, f.deposit); onDone()
+      await endRental(rental.id, f.endDate, endKm, f.deposit)
+      if (f.fines) await markFinesChecked([v.id]).catch(() => {}) // igual que al iniciar: la renta ya se finalizó
+      onDone()
       if (f.inspect) nav(`/inspecciones/nueva?vehiculo=${v.id}&tipo=recepcion&renta=${rental.id}`)
     }}>
       <p className="field-full muted">{vehicleLabel(v)} · Saldo pendiente: <b className={bal > 0 ? 'neg' : ''}>{mxn(bal)}</b> · Depósito: {mxn(rental.deposit)}</p>
+      <FinesReminder vehicleId={v.id} kind="devolucion" checked={f.fines} onChange={(fines) => setF({ ...f, fines })} />
       <Field label="Fecha de fin"><DatePicker label="Fecha de fin" value={f.endDate} onChange={(endDate) => setF({ ...f, endDate })} min={rental.startDate} /></Field>
       <KmInput label="Km de devolución" vehicle={v} value={f.endKm} onChange={(endKm) => setF({ ...f, endKm })} />
       <Field label="Depósito" full hint={
@@ -575,12 +601,12 @@ export function FuelGauge({ value, onChange }: { value: number; onChange: (v: nu
 // ---------- Incidentes ----------
 const INCIDENT_TYPES = ['Choque', 'Choque leve', 'Accidente', 'Rayón', 'Cristal estrellado', 'Ponchadura', 'Robo de partes', 'Multa', 'Otro']
 
-/** Alta, o edición si recibe `incident`. Al editar, las fotos nuevas se agregan a las que ya tiene. */
-export function IncidentForm({ vehicleId, incident, onDone }: { vehicleId?: string; incident?: Incident; onDone: () => void }) {
+/** Alta, o edición si recibe `incident`. Al editar, las fotos nuevas se agregan a las que ya tiene. `type` y `driverId`: valores iniciales. */
+export function IncidentForm({ vehicleId, incident, type = 'Choque', driverId, onDone }: { vehicleId?: string; incident?: Incident; type?: string; driverId?: string; onDone: () => void }) {
   const { data, addIncident, updateIncident, addIncidentPhotos } = useStore()
   // Mismo id en cada reintento: la base no duplica el incidente ni sus fotos ya subidas.
   const [f, setF] = useState<Incident>(incident ? { ...incident, photos: [] } : {
-    id: crypto.randomUUID(), vehicleId: vehicleId ?? data.vehicles.find(inFleet)?.id ?? '', date: TODAY, type: 'Choque', description: '', cost: 0, responsible: 'conductor', photos: [], status: 'abierto',
+    id: crypto.randomUUID(), vehicleId: vehicleId ?? data.vehicles.find(inFleet)?.id ?? '', driverId, date: TODAY, type, description: '', cost: 0, responsible: 'conductor', photos: [], status: 'abierto',
   })
   const active = activeRentalOf(data, f.vehicleId)
   const charged = incident ? data.charges.filter((c) => c.incidentId === incident.id && !c.voided).reduce((a, c) => a + c.amount, 0) : 0

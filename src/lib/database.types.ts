@@ -1009,6 +1009,58 @@ export type Database = {
           },
         ]
       }
+      revisiones_multas: {
+        Row: {
+          creado_en: string
+          fecha: string
+          id: string
+          registrado_por: string | null
+          renta_estado: string | null
+          renta_id: string | null
+          vehiculo_id: string
+        }
+        Insert: {
+          creado_en?: string
+          fecha?: string
+          id?: string
+          registrado_por?: string | null
+          renta_estado?: string | null
+          renta_id?: string | null
+          vehiculo_id: string
+        }
+        Update: {
+          creado_en?: string
+          fecha?: string
+          id?: string
+          registrado_por?: string | null
+          renta_estado?: string | null
+          renta_id?: string | null
+          vehiculo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "revisiones_multas_registrado_por_fkey"
+            columns: ["registrado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "revisiones_multas_renta_id_fkey"
+            columns: ["renta_id"]
+            isOneToOne: false
+            referencedRelation: "rentas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "revisiones_multas_vehiculo_id_fkey"
+            columns: ["vehiculo_id"]
+            isOneToOne: false
+            referencedRelation: "vehiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referencias_conductor: {
         Row: {
           conductor_id: string
@@ -1744,6 +1796,7 @@ export type Database = {
         Args: { p_estado: string; p_renta_id: string }
         Returns: number
       }
+      marcar_multas_revisadas: { Args: { p_vehiculos: string[] }; Returns: undefined }
       normalizar_permisos: { Args: { p_permisos: string[] }; Returns: string[] }
       rol_actual: { Args: never; Returns: string }
       tiene_alguno: { Args: { p_permisos: string[] }; Returns: boolean }

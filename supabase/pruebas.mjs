@@ -796,6 +796,7 @@ console.log('\nPermisos por módulo · escritura')
     ['mantenimiento.corregir_km', "select corregir_km($1, 1, 'x')", [u()]],
     ['mantenimiento.editar', "select editar_servicio($1, $2, 'x')", [u(), {}]],
     ['incidentes.editar', 'select registrar_incidente($1, $2)', [u(), {}]],
+    ['incidentes.editar', 'select marcar_multas_revisadas($1)', [[u()]]],
     ['incidentes.editar', "select agregar_fotos_incidente($1, '[]'::jsonb)", [u()]],
     ['inspecciones.editar', 'select registrar_inspeccion($1, $2)', [u(), {}]],
     ['finanzas.editar', "select cancelar_gasto($1, 'x')", [u()]],
@@ -1031,6 +1032,37 @@ console.log('\nSeguros')
   ok(vencida.level === 'vencida' && cancelada.level === 'sin_poliza' && st([]).level === 'sin_poliza', 'vencida, y una cancelada no cuenta')
   ok(st([pol('2026-12-01', '2027-11-30')]).level === 'sin_poliza' && st([pol('2025-11-01', '2026-10-31'), pol('2026-12-01', '2027-11-30')]).level === 'vencida',
     'una que todavía no empieza no cubre hoy')
+}
+
+console.log('\nRevisión de multas')
+{
+  const activa = seed.rentals.find((r) => r.status === 'activa')
+  const r = await comoCon(['incidentes.editar', 'bitacora.ver'], async () => {
+    await q('select marcar_multas_revisadas($1)', [[id(activa.vehicleId), id('v23')]])
+    const filas = await q('select vehiculo_id, renta_id, renta_estado, registrado_por, fecha = hoy_merida() as hoy from revisiones_multas')
+    const bit = await q("select accion, modulo from auditoria where tabla = 'revisiones_multas'")
+    return { filas, bit }
+  })
+  const fila = r.filas.find((x) => x.vehiculo_id === id(activa.vehicleId))
+  ok(r.filas.length === 2 && fila?.renta_id === id(activa.id) && fila.renta_estado === 'activa' && fila.hoy && fila.registrado_por === id(PRUEBA),
+    'marca varios coches a la vez, con quién, cuándo y la renta en curso', JSON.stringify(r.filas))
+  ok(r.bit.length === 2 && r.bit.every((b) => b.accion === 'Revisó multas' && b.modulo === 'incidentes'), 'queda en la bitácora, en incidentes', JSON.stringify(r.bit))
+  ok(/row-level security/.test(await intentaCon(['incidentes.editar'], 'insert into revisiones_multas (vehiculo_id) values ($1)', [id('v23')])), 'no se escribe directo en la tabla')
+
+  // Avisos (los calcula la app). 2026-12-28 es lunes.
+  const hoy = '2026-12-30'
+  const renta = (x) => ({ id: 'r1', vehicleId: 'vx', driverId: 'd1', startDate: '2026-12-29', status: 'activa', ...x })
+  const rev = (date, x = {}) => ({ id: date, vehicleId: 'vx', date, returned: false, userId: 'u1', ...x })
+  const st = (rentals, fineChecks, today = hoy, status = 'disponible') => demo.fineReviews({ vehicles: [{ id: 'vx', status }], rentals, fineChecks }, today)[0]
+  ok(st([], []).weekly && st([], [rev('2026-12-27')]).weekly && !st([], [rev('2026-12-28')]).weekly && st([], [rev('2026-12-28')], '2027-01-04').weekly,
+    'la revisión semanal vale de lunes a domingo y se vuelve a pedir el lunes')
+  ok(st([renta()], [rev('2026-12-29')]).event?.kind === 'entrega' && !st([renta()], [rev('2026-12-29', { rentalId: 'r1' })]).event,
+    'al entregar se pide aunque ya se hubiera revisado ese mismo día, hasta que se revise con esa renta')
+  const fin = renta({ status: 'finalizada', endDate: '2026-12-30' })
+  ok(st([fin], [rev('2026-12-30', { rentalId: 'r1' })]).event?.kind === 'devolucion' && !st([fin], [rev('2026-12-30', { rentalId: 'r1', returned: true })]).event,
+    'al devolver se pide otra vez; la revisión de la entrega no cuenta')
+  ok(st([fin, renta({ id: 'r2', startDate: '2026-12-30' })], []).event?.kind === 'entrega', 'si se volvió a entregar el mismo día, un solo recordatorio')
+  ok(!st([renta({ startDate: '2026-12-01' })], []).event && !st([], [], hoy, 'baja'), 'no recuerda entregas viejas ni coches dados de baja')
 }
 
 await db.close()

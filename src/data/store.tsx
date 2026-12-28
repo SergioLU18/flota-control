@@ -306,6 +306,11 @@ function useStoreValue() {
       must(await supabase.rpc('agregar_fotos_incidente', { p_incidente_id: id, p_fotos: await uploadPhotos(photos) }))
     }),
 
+    /** Permiso "incidentes.editar". Marca esos coches como revisados hoy (con o sin multa: la multa es un incidente). */
+    markFinesChecked: (vehicleIds: string[]) => write(async () => {
+      must(await supabase.rpc('marcar_multas_revisadas', { p_vehiculos: vehicleIds }))
+    }),
+
     closeIncident: (id: string) => write(async () => {
       must(await supabase.from('incidentes').update({ estado: 'cerrado', cerrado_en: nowIso(), cerrado_por: uid }).eq('id', id))
     }),

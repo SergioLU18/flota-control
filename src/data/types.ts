@@ -211,6 +211,17 @@ export interface Incident {
   rentalId?: string
 }
 
+/** Alguien revisó las multas de un coche ese día. Si tenía, la multa es un incidente aparte. */
+export interface FineCheck {
+  id: string
+  vehicleId: string
+  date: string
+  /** Última renta del coche al revisarlo, y si ya había terminado. */
+  rentalId?: string
+  returned: boolean
+  userId: string
+}
+
 export interface Inspection {
   id: string
   vehicleId: string
@@ -330,4 +341,5 @@ export interface Data {
   serviceTypes: ServiceType[]
   templates: PermissionTemplate[]
   policies: Policy[]
+  fineChecks: FineCheck[]
 }

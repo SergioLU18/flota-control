@@ -190,6 +190,11 @@ Reglas: nadie otorga un permiso que no tiene (ni lo pone en una plantilla), nadi
 - Estado abierto o cerrado. Un incidente se puede editar, reabrir y recibir más fotos después.
 - **Cobrar al conductor**: si el responsable es el conductor, el incidente propone un cargo de daños por su costo, ligado a la renta.
 - Aparece en el historial del coche. Si el responsable es la empresa, el costo cuenta como inversión.
+- **Revisar multas** (pestaña): los coches a los que toca revisarles multas.
+  - **Cada semana**, todos los coches de la flota. La lista empieza de nuevo cada lunes.
+  - **Al entregar o devolver un coche**, ese coche, aunque ya se haya revisado esa semana. El formulario de la renta también lo recuerda y ahí mismo se puede marcar "Ya revisé las multas". Si nadie lo marca en 7 días, queda solo en la revisión semanal.
+  - "Sin multas" lo marca como revisado; "Registrar multa" crea el incidente y también lo marca. Queda en la bitácora quién revisó y cuándo.
+  - La app recuerda, pero no consulta las multas: se revisan en la página de tránsito.
 
 ---
 
@@ -240,6 +245,7 @@ Reglas: nadie otorga un permiso que no tiene (ni lo pone en una plantilla), nadi
 - Rentas activas con saldo pendiente.
 - Próximos mantenimientos.
 - **Avisos internos**:
+  - Revisión semanal de multas y coches recién entregados o devueltos sin revisar (para quien puede editar incidentes).
   - Servicios vencidos o próximos.
   - Licencias vencidas, por vencer o sin vigencia capturada de conductores con coche.
   - Adeudos de más de una semana.

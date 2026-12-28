@@ -18,7 +18,7 @@ const NOUN: Record<string, string> = {
   vehiculos: 'coche', llantas: 'llanta', conductores: 'conductor', referencias_conductor: 'referencia', documentos_conductor: 'documento',
   rentas: 'renta', cargos: 'cargo', pagos: 'pago', registros_km: 'lectura de km', tipos_servicio: 'tipo de servicio', servicios: 'servicio',
   incidentes: 'incidente', inspecciones: 'inspección', fotos: 'foto', gastos: 'gasto', usuarios: 'usuario',
-  plantillas_permisos: 'plantilla de permisos', polizas: 'póliza',
+  plantillas_permisos: 'plantilla de permisos', polizas: 'póliza', revisiones_multas: 'revisión de multas',
 }
 const ALTA: Record<string, string> = {
   vehiculos: 'Dio de alta', conductores: 'Dio de alta', usuarios: 'Dio de alta', fotos: 'Agregó', documentos_conductor: 'Subió', cargos: 'Generó',
@@ -99,6 +99,7 @@ export function auditSubject(e: AuditEntry, d: Data): string {
       const i = d.incidents.find((x) => x.id === id)
       return join(i?.type ?? str(r.tipo), L.vehicle(i?.vehicleId ?? r.vehiculo_id))
     }
+    case 'revisiones_multas': return L.vehicle(r.vehiculo_id) ?? ''
     case 'inspecciones': {
       const i = d.inspections.find((x) => x.id === id)
       return join(KIND_LABEL[i?.kind ?? str(r.tipo) ?? ''], L.vehicle(i?.vehicleId ?? r.vehiculo_id))
@@ -147,7 +148,7 @@ const FIELD_LABEL: Record<string, string> = {
   motivo_cancelacion: 'Motivo de cancelación', nombre: 'Nombre', notas: 'Notas', orden: 'Orden', origen: 'Origen', orion_equipo_id: 'Equipo Orión',
   parentesco: 'Parentesco', periodo_fin: 'Fin del periodo', periodo_inicio: 'Inicio del periodo', permisos: 'Permisos', placas: 'Placas',
   posicion: 'Posición', precio_compra: 'Precio de compra', registrado_por: 'Registró', reinicia_contador: 'Reinicia contador',
-  renta_id: 'Renta', responsable: 'Responsable', retirada_en: 'Retirada el', rol: 'Rol', servicio_id: 'Servicio', subido_por: 'Subió',
+  renta_estado: 'Estado de la renta', renta_id: 'Renta', responsable: 'Responsable', retirada_en: 'Retirada el', rol: 'Rol', servicio_id: 'Servicio', subido_por: 'Subió',
   taller: 'Taller', tarifa_semanal: 'Tarifa semanal', telefono: 'Teléfono', tipo: 'Tipo', tipo_servicio_id: 'Tipo de servicio',
   unidad: 'Unidad', vehiculo_id: 'Coche', vence: 'Vence', vin: 'VIN',
 }

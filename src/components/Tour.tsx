@@ -84,7 +84,7 @@ const GUIAS: Record<string, Paso[]> = {
     { ruta: '/', t: 'dash-flota', titulo: 'Coches por estado',
       texto: <>Cuántos están rentados, disponibles o en taller. Pulsa una etiqueta y <b>Flota</b> se abre filtrada por ese estado.</> },
     { ruta: '/', t: 'avisos', titulo: 'Avisos internos',
-      texto: 'Servicios vencidos, licencias por vencer, adeudos de más de una semana e incidentes abiertos. Cada aviso te lleva a la pantalla donde se resuelve.' },
+      texto: 'Multas por revisar, servicios vencidos, licencias por vencer, adeudos de más de una semana e incidentes abiertos. Cada aviso te lleva a la pantalla donde se resuelve.' },
     { ruta: '/', t: 'adeudos', titulo: 'Quién debe', texto: 'Los conductores con más saldo pendiente. Pulsa un nombre para abrir su expediente y registrar su pago.' },
     { ruta: '/', t: 'proximos-mant', titulo: 'Próximos servicios', texto: 'Los coches más cerca de los 10,000 km desde su último servicio.' },
   ],
@@ -149,7 +149,7 @@ const GUIAS: Record<string, Paso[]> = {
       texto: 'Choque, daño u otro: coche, conductor, fecha, responsable, costo estimado, descripción y fotos.' },
     { ruta: '/incidentes', t: 'incidente-0', titulo: 'Cada incidente',
       texto: <>Si el responsable es el conductor, <b>Cobrar al conductor</b> le agrega el cargo a su cuenta. <b>Editar</b> permite sumar fotos y <b>Cerrar</b> lo archiva cuando ya se resolvió.</> },
-    { ruta: '/incidentes', t: 'pestanas', titulo: 'Abiertos y cerrados', texto: 'Empiezas viendo los abiertos; un incidente cerrado se puede reabrir.' },
+    { ruta: '/incidentes', t: 'pestanas', titulo: 'Abiertos, cerrados y multas', texto: <>Empiezas viendo los abiertos; un incidente cerrado se puede reabrir. En <b>Revisar multas</b> están los coches que toca revisar esta semana o que se acaban de entregar o devolver.</> },
   ],
   inspecciones: [
     { ruta: '/inspecciones', t: 'btn-nueva-inspeccion', titulo: 'Nueva inspección', texto: <>Pulsa <b>Nueva inspección</b>.</>,

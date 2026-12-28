@@ -88,7 +88,7 @@ Para cargarlo en Supabase se necesita que ya exista un admin activo (paso 5). Lo
 | 4. Rentas | `rentas` |
 | 5. Cobranza | `cargos`, `pagos` |
 | 6. Kilometraje y mantenimiento | `registros_km`, `servicios`, `tipos_servicio` |
-| 7–8. Incidentes e inspecciones | `incidentes`, `inspecciones`, `fotos` |
+| 7–8. Incidentes e inspecciones | `incidentes`, `inspecciones`, `fotos`, `revisiones_multas` |
 | 9. Orión | `orion_sincronizaciones` (+ `vehiculos.orion_equipo_id`) |
 | 11. Finanzas | `gastos` |
 | Transversal | `archivos` (metadatos; el binario está en el bucket `archivos`) |
