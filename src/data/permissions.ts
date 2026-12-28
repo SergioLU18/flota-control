@@ -45,6 +45,7 @@ export const PERMISSIONS = [
   { key: 'finanzas.ver', module: 'finanzas', label: 'Ver', requires: [], hint: 'Estado de resultados, rentabilidad por coche, gastos y precio de compra' },
   { key: 'finanzas.editar', module: 'finanzas', label: 'Editar', requires: ['finanzas.ver'], hint: 'Capturar, editar y cancelar gastos, y el precio de compra de los coches' },
   { key: 'orion.ver', module: 'orion', label: 'Ver', requires: [], hint: 'Mapa de la flota, estado de cada equipo y km del GPS' },
+  { key: 'orion.atender', module: 'orion', label: 'Atender avisos', requires: ['orion.ver'], hint: 'Marcar como normal o revisado un aviso de ruta inusual o de salida del estado' },
   { key: 'bitacora.ver', module: 'bitacora', label: 'Ver', requires: [], hint: 'Quién hizo cada cambio y cuándo, con los valores de todos los módulos' },
   { key: 'usuarios.ver', module: 'usuarios', label: 'Ver', requires: [], hint: 'Lista de usuarios con sus permisos y las plantillas' },
   { key: 'usuarios.editar', module: 'usuarios', label: 'Editar', requires: ['usuarios.ver'], hint: 'Dar de alta usuarios, cambiar sus permisos y contraseñas y editar plantillas' },

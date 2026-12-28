@@ -18,7 +18,7 @@ const NOUN: Record<string, string> = {
   vehiculos: 'coche', llantas: 'llanta', conductores: 'conductor', referencias_conductor: 'referencia', documentos_conductor: 'documento',
   rentas: 'renta', cargos: 'cargo', pagos: 'pago', registros_km: 'lectura de km', tipos_servicio: 'tipo de servicio', servicios: 'servicio',
   incidentes: 'incidente', inspecciones: 'inspección', fotos: 'foto', gastos: 'gasto', usuarios: 'usuario',
-  plantillas_permisos: 'plantilla de permisos', polizas: 'póliza', revisiones_multas: 'revisión de multas',
+  plantillas_permisos: 'plantilla de permisos', polizas: 'póliza', revisiones_multas: 'revisión de multas', alertas_ruta: 'aviso de ruta',
 }
 const ALTA: Record<string, string> = {
   vehiculos: 'Dio de alta', conductores: 'Dio de alta', usuarios: 'Dio de alta', fotos: 'Agregó', documentos_conductor: 'Subió', cargos: 'Generó',
@@ -100,6 +100,7 @@ export function auditSubject(e: AuditEntry, d: Data): string {
       return join(i?.type ?? str(r.tipo), L.vehicle(i?.vehicleId ?? r.vehiculo_id))
     }
     case 'revisiones_multas': return L.vehicle(r.vehiculo_id) ?? ''
+    case 'alertas_ruta': return L.vehicle(d.routeAlerts.find((x) => x.id === id)?.vehicleId) ?? ''
     case 'inspecciones': {
       const i = d.inspections.find((x) => x.id === id)
       return join(KIND_LABEL[i?.kind ?? str(r.tipo) ?? ''], L.vehicle(i?.vehicleId ?? r.vehiculo_id))
@@ -152,13 +153,14 @@ const FIELD_LABEL: Record<string, string> = {
   taller: 'Taller', tarifa_semanal: 'Tarifa semanal', telefono: 'Teléfono', tipo: 'Tipo', tipo_servicio_id: 'Tipo de servicio',
   pausada_desde: 'En pausa desde', motivo_pausa: 'Motivo de la pausa', cobrar_desde: 'Se cobra de nuevo desde',
   casa_lat: 'Casa (latitud)', casa_lng: 'Casa (longitud)', casa_ubicada_en: 'Casa ubicada el', casa_ubicada_por: 'Ubicó la casa',
+  resolucion: 'Resolución', nota: 'Nota', atendida_por: 'Atendió', atendida_en: 'Atendido el',
   unidad: 'Unidad', vehiculo_id: 'Coche', vence: 'Vence', vin: 'VIN',
 }
 const fieldLabel = (k: string) => FIELD_LABEL[k] ?? (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ')
 
 const MONEY = new Set(['monto', 'tarifa_semanal', 'deposito', 'precio_compra', 'costo'])
 const KM = new Set(['km', 'km_entrega', 'km_devolucion', 'km_instalacion', 'km_retiro'])
-const USER_REF = new Set(['registrado_por', 'creada_por', 'creado_por', 'finalizada_por', 'cancelado_por', 'cerrado_por', 'subido_por', 'vetado_por', 'casa_ubicada_por'])
+const USER_REF = new Set(['registrado_por', 'creada_por', 'creado_por', 'finalizada_por', 'cancelado_por', 'cerrado_por', 'subido_por', 'vetado_por', 'casa_ubicada_por', 'atendida_por'])
 // Los ids propios no dicen nada a quien lee; el registro ya está en la columna "Sobre".
 const HIDDEN = new Set(['id'])
 

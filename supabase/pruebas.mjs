@@ -1214,6 +1214,117 @@ console.log('\nPernoctas')
     'la última noche es la última que ya terminó')
 }
 
+// ============================================================
+console.log('\nRutas')
+{
+  const activa = seed.rentals.find((r) => r.status === 'activa')
+  const [veh, renta, cond] = [id(activa.vehicleId), id(activa.id), id(activa.driverId)]
+  const casa = [20.97, -89.62], centro = [20.99, -89.60], progreso = [21.28, -89.66], cancun = [21.16, -86.85], halacho = [20.48, -90.07]
+  // Un reporte por minuto a partir de `hora`; regresa cuántos coches procesó el último.
+  const viaja = async (dia, hora, puntos, vehiculo = veh) => {
+    let n
+    for (const [i, [lat, lng]] of puntos.entries()) {
+      const h = `${hora}:${String(i).padStart(2, '0')}:00`
+      await q(`insert into gps_posiciones (orion_equipo_id, vehiculo_id, lat, lng, reportado_en) values ('ruta', $1, $2, $3, $4)
+               on conflict (orion_equipo_id) do update set lat = excluded.lat, lng = excluded.lng, reportado_en = excluded.reportado_en`,
+        [vehiculo, lat, lng, `${String(dia).padStart(2, '0')}-01-2027 ${h}`])
+      n = num((await one('select vigilar_rutas($1) n', [`2027-01-${String(dia).padStart(2, '0')}T${h}-06:00`])).n)
+    }
+    return n
+  }
+  const avisos = () => q('select id, tipo, fin, metros, resolucion, renta_id from alertas_ruta order by inicio, tipo')
+  const zona = () => one('select dias, zona_m, limite_m, en_estado from vigilancia where vehiculo_id = $1', [veh])
+  const limpio = (fn) => enTransaccion(async () => { await q('delete from gps_posiciones'); return fn() })
+  const rutina = async (dias) => { for (let d = 1; d <= dias; d++) await viaja(d, '09', [casa, centro, casa]) }
+  const atiende = async (aviso, res) => {
+    await q("update usuarios set rol = 'admin', permisos = '{orion.ver,orion.atender}' where id = $1", [id('u4')])
+    await q("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: id('u4'), role: 'authenticated' })])
+    await q('select atender_alerta_ruta($1, $2, $3)', [aviso, res, ' Avisó '])
+  }
+
+  const lugares = { merida: casa, progreso, celestun: [20.86, -90.40], cuyo: [21.52, -87.68], valladolid: [20.69, -88.20], halacho, peto: [20.13, -88.92] }
+  const fuera = { calkini: [20.37, -90.05], campeche: [19.84, -90.53], cancun, holbox: [21.52, -87.38], tulum: [20.21, -87.46], morelos: [19.75, -88.71] }
+  const dentro = async (o) => (await Promise.all(Object.values(o).map(([lat, lng]) => one('select limite_yucatan() @> point($1, $2) d', [lng, lat])))).map((r) => r.d)
+  ok((await dentro(lugares)).every((x) => x) && (await dentro(fuera)).every((x) => !x), 'el límite separa Yucatán de Campeche y Quintana Roo, y la costa es Yucatán')
+  const frontera = num((await one('select metros_al_limite(20.97, -89.62) m')).m)
+  ok(frontera > 55000 && frontera < 85000, 'mide la distancia al límite', frontera)
+
+  await limpio(async () => {
+    await rutina(6)
+    await viaja(6, '15', [progreso, progreso])
+    const antes = await avisos(), z = await zona()
+    ok(antes.length === 0 && z.dias === 6, 'los primeros días solo aprende', JSON.stringify({ antes, z }))
+  })
+  await limpio(async () => {
+    await rutina(7)
+    const n = await viaja(8, '09', [casa, centro])
+    const cerca = await viaja(8, '10', [[21.0, -89.61], [21.0, -89.61]])
+    ok(n === 1 && cerca === 1 && (await avisos()).length === 0, 'moverse por sus zonas no avisa')
+    await viaja(8, '11', [progreso])
+    const uno = (await avisos()).length
+    await viaja(8, '12', [centro, progreso])
+    const brinco = (await avisos()).length
+    await viaja(8, '13', [progreso])
+    const a = await avisos()
+    ok(uno === 0 && brinco === 0 && a.length === 1 && a[0].tipo === 'ruta' && a[0].renta_id === renta && a[0].metros > 25000 && a[0].metros < 40000,
+      'lejos de sus zonas avisa con 2 reportes seguidos; un brinco del GPS no', JSON.stringify({ uno, brinco, a }))
+    const repite = num((await one("select vigilar_rutas('2027-01-08T13:30:00-06:00') n")).n)
+    ok(repite === 0, 'sin reporte nuevo no hace nada')
+    for (const d of [9, 10, 11]) await viaja(d, '09', [progreso, [21.27, -89.65], progreso])
+    ok((await avisos())[0].fin === null && (await zona()).zona_m > 25000, 'un lugar raro no se vuelve habitual solo por pasar días ahí')
+    await viaja(12, '09', [casa, casa])
+    ok((await avisos()).length === 1 && (await avisos())[0].fin !== null, 'al volver, el aviso se cierra')
+    await viaja(12, '12', [progreso, progreso])
+    const otra = (await avisos()).find((x) => !x.fin)
+    ok(!!otra, 'y si vuelve a ir, avisa otra vez')
+    await atiende(otra.id, 'normal')
+    await db.exec('savepoint s')
+    const doble = (await intenta(() => q('select atender_alerta_ruta($1, $2)', [otra.id, 'revisada'])))?.message
+    await db.exec('rollback to savepoint s')
+    const bit = await q("select accion, modulo, despues from auditoria where tabla = 'alertas_ruta'")
+    ok(bit.length === 1 && bit[0].accion === 'Marcó ruta como normal' && bit[0].modulo === 'orion' && bit[0].despues.nota === 'Avisó' && /ya atendió/.test(doble),
+      'atender queda una sola vez en la bitácora, y lo automático no', JSON.stringify({ bit, doble }))
+    await viaja(12, '13', [progreso, progreso]); await viaja(12, '15', [casa, casa]); await viaja(13, '09', [progreso, progreso])
+    ok((await avisos()).every((x) => x.fin), 'marcado como normal, ya no avisa por ese lugar', JSON.stringify(await avisos()))
+  })
+  await limpio(async () => {
+    await viaja(1, '09', [casa, cancun, cancun, [21.15, -86.84]])
+    const a = await avisos(), z = await one('select count(*) n from zonas_conductor where conductor_id = $1 and x > -8700', [cond])
+    ok(a.length === 1 && a[0].tipo === 'estado' && num(z.n) === 0, 'salir del estado avisa desde el primer día y no se aprende', JSON.stringify({ a, z }))
+    await viaja(1, '12', [casa, casa])
+    ok((await avisos()).every((x) => x.fin), 'y se cierra al regresar')
+  })
+  await limpio(async () => {
+    await viaja(1, '09', [halacho, halacho])
+    const uno = await avisos()
+    await viaja(2, '09', [[20.482, -90.07], halacho, halacho]); await viaja(3, '09', [halacho, halacho])
+    const dos = await avisos()
+    ok(uno.length === 1 && uno[0].tipo === 'limite' && dos.length === 1 && !!dos[0].fin, 'avisa cerca del límite, salvo que sea su zona', JSON.stringify({ uno, dos }))
+  })
+  await limpio(async () => {
+    const libre = (await one("select v.id from vehiculos v where estado <> 'baja' and not exists (select 1 from rentas r where r.vehiculo_id = v.id and r.estado = 'activa') limit 1")).id
+    await viaja(1, '09', [cancun, cancun], libre)
+    const a = await avisos()
+    ok(a.length === 1 && a[0].tipo === 'estado' && a[0].renta_id === null, 'también avisa si sale un coche sin rentar', JSON.stringify(a))
+    await q("insert into recorridos (vehiculo_id, hora, lat, lng) values ($1, now() - interval '31 days', 21, -89), ($1, now(), 21, -89)", [veh])
+    await q("insert into zonas_conductor values ($1, 1, 1, 5, hoy_merida() - 61), ($1, 2, 2, 5, hoy_merida() - 59)", [cond])
+    await q('select limpiar_recorridos()')
+    ok(num((await one('select count(*) n from recorridos where vehiculo_id = $1', [veh])).n) === 1 && num((await one('select count(*) n from zonas_conductor')).n) === 1,
+      'borra recorridos de más de 30 días y olvida zonas a las que no va en 60')
+  })
+  ok(/permiso/.test(await intentaCon(['orion.ver'], 'select atender_alerta_ruta($1, $2)', [randomUUID(), 'normal'])), 'atender pide orion.atender')
+  ok(/denied|permiso/.test(await intentaCon(['orion.atender'], 'select vigilar_rutas()')) && /denied|row-level/.test(await intentaCon(['orion.atender'], 'update alertas_ruta set nota = $1', ['x'])),
+    'el personal no corre la tarea ni escribe avisos directo')
+
+  // Reglas de la app.
+  const al = (kind, extra = {}) => ({ id: kind, vehicleId: 'v', rentalId: 'r', kind, start: '2027-01-08T10:00:00-06:00', lat: 21, lng: -89, meters: 5000, note: '', ...extra })
+  const d = { routeAlerts: [al('limite'), al('ruta'), al('estado')], watch: [{ vehicleId: 'v', rentalId: 'r', days: 9, borderMeters: 1 }, { vehicleId: 'w', rentalId: 's', days: 3, borderMeters: 1 }] }
+  ok(demo.openRouteAlerts(d).map((a) => a.kind).join() === 'estado' && demo.routeLevel(d, 'v') === 'ruta_estado' && demo.routeLevel(d, 'w') === 'ruta_aprendiendo' && demo.routeLevel(d, 'z') === 'sin_gps',
+    'muestra un aviso por coche, el más grave')
+  ok(demo.openRouteAlerts({ routeAlerts: [al('ruta', { resolution: 'revisada' }), al('estado', { end: 'x' })] }).length === 0
+     && demo.pastRouteAlerts({ routeAlerts: [al('estado', { end: 'x' }), al('limite', { end: 'x' })] }).length === 1, 'los atendidos ya no se muestran; los que volvieron quedan por revisar')
+}
+
 await db.close()
 console.log(fallas ? `\n${fallas} verificaciones fallaron` : '\nTodo en orden')
 process.exit(fallas ? 1 : 0)

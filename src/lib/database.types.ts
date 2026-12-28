@@ -902,6 +902,204 @@ export type Database = {
           },
         ]
       }
+      alertas_ruta: {
+        Row: {
+          atendida_en: string | null
+          atendida_por: string | null
+          fin: string | null
+          id: string
+          inicio: string
+          lat: number
+          lng: number
+          metros: number
+          nota: string
+          renta_id: string | null
+          resolucion: string | null
+          tipo: string
+          vehiculo_id: string
+        }
+        Insert: {
+          atendida_en?: string | null
+          atendida_por?: string | null
+          fin?: string | null
+          id?: string
+          inicio: string
+          lat: number
+          lng: number
+          metros: number
+          nota?: string
+          renta_id?: string | null
+          resolucion?: string | null
+          tipo: string
+          vehiculo_id: string
+        }
+        Update: {
+          atendida_en?: string | null
+          atendida_por?: string | null
+          fin?: string | null
+          id?: string
+          inicio?: string
+          lat?: number
+          lng?: number
+          metros?: number
+          nota?: string
+          renta_id?: string | null
+          resolucion?: string | null
+          tipo?: string
+          vehiculo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alertas_ruta_atendida_por_fkey"
+            columns: ["atendida_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alertas_ruta_renta_id_fkey"
+            columns: ["renta_id"]
+            isOneToOne: false
+            referencedRelation: "rentas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alertas_ruta_vehiculo_id_fkey"
+            columns: ["vehiculo_id"]
+            isOneToOne: false
+            referencedRelation: "vehiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recorridos: {
+        Row: {
+          hora: string
+          lat: number
+          lng: number
+          renta_id: string | null
+          vehiculo_id: string
+          velocidad: number | null
+        }
+        Insert: {
+          hora: string
+          lat: number
+          lng: number
+          renta_id?: string | null
+          vehiculo_id: string
+          velocidad?: number | null
+        }
+        Update: {
+          hora?: string
+          lat?: number
+          lng?: number
+          renta_id?: string | null
+          vehiculo_id?: string
+          velocidad?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recorridos_renta_id_fkey"
+            columns: ["renta_id"]
+            isOneToOne: false
+            referencedRelation: "rentas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recorridos_vehiculo_id_fkey"
+            columns: ["vehiculo_id"]
+            isOneToOne: false
+            referencedRelation: "vehiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vigilancia: {
+        Row: {
+          conteo: number[]
+          dias: number
+          en_estado: boolean
+          lat: number
+          limite_m: number
+          lng: number
+          renta_id: string | null
+          reporte: string
+          vehiculo_id: string
+          zona_m: number | null
+        }
+        Insert: {
+          conteo?: number[]
+          dias?: number
+          en_estado: boolean
+          lat: number
+          limite_m: number
+          lng: number
+          renta_id?: string | null
+          reporte: string
+          vehiculo_id: string
+          zona_m?: number | null
+        }
+        Update: {
+          conteo?: number[]
+          dias?: number
+          en_estado?: boolean
+          lat?: number
+          limite_m?: number
+          lng?: number
+          renta_id?: string | null
+          reporte?: string
+          vehiculo_id?: string
+          zona_m?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vigilancia_renta_id_fkey"
+            columns: ["renta_id"]
+            isOneToOne: false
+            referencedRelation: "rentas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vigilancia_vehiculo_id_fkey"
+            columns: ["vehiculo_id"]
+            isOneToOne: true
+            referencedRelation: "vehiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      zonas_conductor: {
+        Row: {
+          conductor_id: string
+          dias: number
+          ultimo_dia: string
+          x: number
+          y: number
+        }
+        Insert: {
+          conductor_id: string
+          dias?: number
+          ultimo_dia: string
+          x: number
+          y: number
+        }
+        Update: {
+          conductor_id?: string
+          dias?: number
+          ultimo_dia?: string
+          x?: number
+          y?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zonas_conductor_conductor_id_fkey"
+            columns: ["conductor_id"]
+            isOneToOne: false
+            referencedRelation: "conductores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pernoctas: {
         Row: {
           fecha: string
@@ -1888,6 +2086,10 @@ export type Database = {
       }
       validar_usuario: {
         Args: { p_id: string; p_permisos: string[]; p_rol: string }
+        Returns: undefined
+      }
+      atender_alerta_ruta: {
+        Args: { p_id: string; p_nota?: string; p_resolucion: string }
         Returns: undefined
       }
       ubicar_casa: {

@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { BUCKET, must, supabase } from '../lib/supabase'
-import { EMPTY, loadAudit, loadAuditAll, loadData, loadGps, loadProfile } from './load'
+import { EMPTY, loadAudit, loadAuditAll, loadData, loadGps, loadProfile, loadRoutes, loadTrack, loadZones } from './load'
 import type { Charge, Data, DocType, Driver, Expense, Incident, Inspection, LatLng, Payment, PermissionTemplate, PhotoRef, Policy, Rental, Service, ServiceType, Tire, User, Vehicle } from './types'
 import { TODAY, nowIso, todayInMerida } from '../lib/format'
 import type { Json } from '../lib/database.types'
@@ -111,6 +111,7 @@ function useStoreValue() {
         ...d, gps,
         orion: { ...d.orion, lastSync: gps.map((g) => g.reportedAt ?? '').sort().pop() || d.orion.lastSync },
       }))).catch(() => { /* se reintenta en el siguiente minuto */ })
+      loadRoutes().then((routes) => setData((d) => ({ ...d, ...routes }))).catch(() => { /* igual */ })
     }
     const timer = window.setInterval(check, 60_000)
     document.addEventListener('visibilitychange', check)
@@ -137,6 +138,15 @@ function useStoreValue() {
     /** Bitácora: una página con filtros, o todo lo filtrado para exportar. Solo lee; no recarga los datos. */
     loadAudit,
     loadAuditAll,
+
+    /** Recorrido de un coche en un día y zonas habituales de un conductor. Solo leen. */
+    loadTrack,
+    loadZones,
+
+    /** Permiso "orion.atender". `normal`: además se aprende ese recorrido y ya no vuelve a avisar por esos lugares. */
+    resolveRouteAlert: (id: string, resolution: 'normal' | 'revisada', note: string) => write(async () => {
+      must(await supabase.rpc('atender_alerta_ruta', { p_id: id, p_resolucion: resolution, p_nota: note }))
+    }),
 
     /** Alta o edición, con su lectura de km si subió, en una transacción. Sin el permiso de finanzas la base ignora el precio. */
     saveVehicle: (v: Vehicle) => write(async () => must(await supabase.rpc('guardar_vehiculo', {

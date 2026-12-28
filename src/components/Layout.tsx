@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { MODULES, modulesFor } from '../data/modules'
 import { useStore } from '../data/store'
 import { Icon } from './Icon'
@@ -7,6 +7,7 @@ import { Brand } from './Logo'
 import { Tour } from './Tour'
 import { START_TOUR } from '../pages/Settings'
 import { TODAY, fecha } from '../lib/format'
+import { openRouteAlerts, routeAlertText } from '../lib/calc'
 
 // Accesos de la barra inferior en móvil (los demás módulos quedan en "Más", que abre el menú completo).
 const TABS: [key: string, label: string][] = [['dashboard', 'Inicio'], ['flota', 'Flota'], ['rentas', 'Rentas'], ['cobranza', 'Cobranza']]
@@ -14,7 +15,7 @@ const TABS: [key: string, label: string][] = [['dashboard', 'Inicio'], ['flota',
 const moduleOf = (pathname: string) => MODULES.find((m) => (m.path === '/' ? pathname === '/' : pathname.startsWith(m.path)))
 
 export default function Layout() {
-  const { user } = useStore()
+  const { user, data } = useStore()
   const [menuOpen, setMenuOpen] = useState(false)
   const [touring, setTouring] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -35,6 +36,8 @@ export default function Layout() {
     return () => window.removeEventListener(START_TOUR, start)
   }, [])
 
+  // Un coche fuera de sus rutas o del estado se avisa en cualquier pantalla. Sin orion.ver, estos datos no llegan.
+  const routeAlerts = openRouteAlerts(data)
   const items = modulesFor(user)
   const current = moduleOf(loc.pathname)
   const tabs = TABS.map(([key, label]) => ({ m: MODULES.find((m) => m.key === key)!, label })).filter(({ m }) => items.includes(m))
@@ -81,6 +84,14 @@ export default function Layout() {
           )}
         </div>
         <main className="content">
+          {routeAlerts.length > 0 && (
+            <div role="alert" className={`banner ${routeAlerts.some((a) => a.kind !== 'limite') ? 'banner-red' : 'banner-amber'}`}>
+              <span>
+                {routeAlerts.slice(0, 3).map((a) => <span key={a.id} style={{ display: 'block' }}>{routeAlertText(data, a)}</span>)}
+                <Link to="/orion?tab=rutas">{routeAlerts.length > 3 ? `Ver los ${routeAlerts.length} avisos` : 'Ver en el mapa'}</Link>
+              </span>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

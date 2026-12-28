@@ -23,6 +23,8 @@ const STATUS: Record<string, [Tone, string]> = {
   en_casa: ['green', 'En su casa'], fuera: ['red', 'Fuera de casa'], en_movimiento: ['amber', 'Sin parada larga'],
   comprobada: ['green', 'Sí duerme ahí'], no_coincide: ['red', 'No duerme ahí'], por_comprobar: ['amber', 'Por comprobar'],
   sin_ubicar: ['gray', 'Casa sin ubicar'], sin_gps: ['gray', 'Sin GPS'],
+  ruta_estado: ['red', 'Fuera de Yucatán'], ruta_ruta: ['red', 'Ruta inusual'], ruta_limite: ['amber', 'Cerca del límite'],
+  ruta_normal: ['green', 'En su zona'], ruta_aprendiendo: ['blue', 'Aprendiendo'], ruta_sin_renta: ['gray', 'Sin rentar'],
   superadmin: ['blue', 'Superadmin'], admin: ['violet', 'Admin'],
 }
 export function StatusBadge({ value }: { value: string }) {

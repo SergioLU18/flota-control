@@ -1,9 +1,10 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '../data/store'
 import { Badge, Card, Empty, PageHeader, Stat, StatusBadge, Tabs } from '../components/ui'
 import { CapturedKm, OrionKm, hace, lastReading } from '../components/gps'
 import { SleepCard } from '../components/DriverHome'
+import { RoutesTab } from '../components/Routes'
 import type { MapPoint } from '../components/GpsMap'
 import { fechaHora, km } from '../lib/format'
 import { inFleet } from '../lib/calc'
@@ -17,9 +18,13 @@ const unitOrder = (a?: string, b?: string) => (a ?? '~').localeCompare(b ?? '~',
 export default function Orion() {
   const { data } = useStore()
   const { orion, gps } = data
-  // ?tab=noches abre directo esa pestaña (así llega el aviso del dashboard).
+  // ?tab=noches o ?tab=rutas abre directo esa pestaña (así llegan los avisos), aunque ya se esté en esta pantalla.
   const [params] = useSearchParams()
-  const [tab, setTab] = useState<'vivo' | 'noches'>(params.get('tab') === 'noches' ? 'noches' : 'vivo')
+  const [tab, setTab] = useState<'vivo' | 'rutas' | 'noches'>('vivo')
+  useEffect(() => {
+    const t = params.get('tab')
+    if (t === 'noches' || t === 'rutas') setTab(t)
+  }, [params])
   const [estado, setEstado] = useState<GpsStatus | ''>('')
   const vehicle = new Map(data.vehicles.map((v) => [v.id, v]))
 
@@ -57,7 +62,8 @@ export default function Orion() {
         <Stat label="Sin señal" value={count('sin_senal')} tone={count('sin_senal') ? 'red' : undefined} icon="signal" />
       </div>
 
-      <Tabs value={tab} onChange={setTab} tabs={[['vivo', 'En vivo'], ['noches', 'Dónde durmieron']]} />
+      <Tabs value={tab} onChange={setTab} tabs={[['vivo', 'En vivo'], ['rutas', 'Rutas'], ['noches', 'Dónde durmieron']]} />
+      {tab === 'rutas' && <RoutesTab />}
       {tab === 'noches' && <SleepCard />}
 
       {tab === 'vivo' && <>

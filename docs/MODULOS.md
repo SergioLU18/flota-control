@@ -28,7 +28,7 @@ Este documento explica qué hace cada módulo y qué reglas sigue. Cada sección
 | Incidentes | Incidentes con costo y fotos | Registrar, editar, cerrar y reabrir | |
 | Inspecciones | Inspecciones y galería | Registrar inspecciones con fotos | |
 | Finanzas | Estado de resultados, rentabilidad, gastos y precio de compra | Capturar, editar y cancelar gastos, y el precio de compra | |
-| Orión GPS | Mapa y estado de cada equipo | | |
+| Orión GPS | Mapa, estado de cada equipo, rutas y avisos de ruta | | Atender avisos de ruta |
 | Bitácora | Quién hizo cada cambio (con los valores de todos los módulos) | | |
 | Usuarios | Usuarios y plantillas | Alta, permisos, contraseñas y plantillas | |
 
@@ -242,6 +242,17 @@ Reglas: nadie otorga un permiso que no tiene (ni lo pone en una plantilla), nadi
 - En la ficha de cada coche: su ubicación en el mapa y los dos km.
 - Pestaña **Dónde durmieron**: cada coche rentado, si la última noche durmió en la casa de su conductor, a qué distancia y cuántas de las últimas 7 noches. El resultado sale a partir de las 08:00. Las reglas están en [Conductores](#3-conductores).
 
+**Rutas y avisos de robo** (pestaña **Rutas**)
+- La app guarda por dónde pasa cada coche (30 días) y va aprendiendo las **zonas habituales** de cada conductor: cuadros de 1 km por donde ha pasado 2 días distintos o más. Una zona a la que no va en 60 días se olvida.
+- **Ruta inusual:** el coche está a más de 3 km de cualquier zona habitual. Empieza a avisar después de 7 días con movimiento del conductor; antes solo aprende.
+- **Fuera de Yucatán:** avisa siempre, desde el primer día y también con coches sin rentar. Usa el límite estatal del INEGI.
+- **Cerca del límite:** a menos de 10 km de salir del estado por una zona que no es habitual.
+- Un aviso sale con 2 reportes seguidos del GPS (de 2 a 4 minutos si el coche va en movimiento), para que un brinco del GPS no cuente, y se cierra solo cuando el coche vuelve.
+- Mientras nadie lo atienda, se ve en rojo **en todas las pantallas** y en el dashboard. Quien tiene el permiso *Atender avisos* lo marca como **Es normal** (la app aprende ese recorrido) o **Solo revisado** (si vuelve a pasar, avisa otra vez). Queda en la bitácora.
+- Después de los primeros 7 días, un lugar lejano **no se aprende solo**: así un coche robado no se vuelve "normal" por pasar días en otro lado.
+- **Ver ruta** muestra en el mapa el recorrido de cualquier día del último mes sobre las zonas habituales.
+- Los avisos se ven dentro de la app; todavía no llegan por WhatsApp ni por correo. Un coche sin GPS o con el equipo desconectado no se puede vigilar.
+
 **Registro automático de km (apagado).** Ya está construido, pero no está encendido. Prendido, guardaría una vez por hora un registro de km con origen **Orión** (uno por coche y día), descartando lecturas menores que la anterior o saltos de más de 1,500 km en un día. Conviene prenderlo cuando el odómetro de Orión cuadre con el tablero en todos los coches.
 
 ---
@@ -257,6 +268,7 @@ Reglas: nadie otorga un permiso que no tiene (ni lo pone en una plantilla), nadi
 - Rentas activas con saldo pendiente.
 - Próximos mantenimientos.
 - **Avisos internos**:
+  - Coches fuera de Yucatán, cerca de salir o fuera de sus rutas habituales, y los que ya volvieron sin que nadie lo revisara.
   - Coches que no duermen en el domicilio del conductor, que la última noche durmieron lejos o cuyo GPS dejó de reportar en la noche, y conductores con coche sin casa ubicada.
   - Revisión semanal de multas y coches recién entregados o devueltos sin revisar (para quien puede editar incidentes).
   - Servicios vencidos o próximos.

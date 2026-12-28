@@ -3,11 +3,11 @@
 import { TODAY, addDays } from '../lib/format'
 import { all, BUCKET, friendly, must, supabase } from '../lib/supabase'
 import type { Json } from '../lib/database.types'
-import type { AuditEntry, AuditFilter, AuditOp, Data, DocType, Driver, GpsPosition, GpsStatus, PhotoRef, Rental, Tire, User } from './types'
+import type { AuditEntry, AuditFilter, AuditOp, Data, DocType, Driver, GpsPosition, GpsStatus, PhotoRef, Rental, RouteAlert, Tire, TrackPoint, User, Zone } from './types'
 
 export const EMPTY: Data = {
   users: [], vehicles: [], drivers: [], rentals: [], charges: [], payments: [], mileage: [], services: [],
-  incidents: [], inspections: [], expenses: [], orion: { status: 'pendiente', syncs: [] }, gps: [], serviceTypes: [], templates: [], policies: [], fineChecks: [], nights: [],
+  incidents: [], inspections: [], expenses: [], orion: { status: 'pendiente', syncs: [] }, gps: [], serviceTypes: [], templates: [], policies: [], fineChecks: [], nights: [], watch: [], routeAlerts: [],
 }
 
 const DOC_TYPES: DocType[] = ['ine', 'licencia', 'no_penales', 'domicilio', 'referencias']
@@ -56,13 +56,43 @@ export async function loadGps(): Promise<GpsPosition[]> {
   })
 }
 
+/** Avisos de ruta y cómo va cada coche. También se vuelven a pedir cada minuto. */
+export async function loadRoutes(): Promise<Pick<Data, 'watch' | 'routeAlerts'>> {
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString()
+  const [vigilancia, alertas] = await Promise.all([
+    supabase.from('vigilancia').select('vehiculo_id, renta_id, dias, zona_m, limite_m').then(must),
+    all((a, b) => supabase.from('alertas_ruta').select('*').or(`fin.is.null,inicio.gte.${since}`).order('inicio', { ascending: false }).order('id').range(a, b)),
+  ])
+  return {
+    watch: vigilancia.map((w) => ({
+      vehicleId: w.vehiculo_id, rentalId: w.renta_id ?? undefined, days: w.dias, zoneMeters: w.zona_m ?? undefined, borderMeters: w.limite_m,
+    })),
+    routeAlerts: alertas.map((a) => ({
+      id: a.id, vehicleId: a.vehiculo_id, rentalId: a.renta_id ?? undefined, kind: a.tipo as RouteAlert['kind'], start: a.inicio, end: a.fin ?? undefined,
+      lat: a.lat, lng: a.lng, meters: a.metros, resolution: (a.resolucion as RouteAlert['resolution']) ?? undefined, note: a.nota,
+      userId: a.atendida_por ?? undefined, reviewedAt: a.atendida_en ?? undefined,
+    })),
+  }
+}
+
+/** Lo que recorrió un coche en un día (hora de Mérida). */
+export async function loadTrack(vehicleId: string, day: string): Promise<TrackPoint[]> {
+  const rows = await all((a, b) => supabase.from('recorridos').select('hora, lat, lng, velocidad').eq('vehiculo_id', vehicleId)
+    .gte('hora', `${day}T00:00:00-06:00`).lt('hora', `${addDays(day, 1)}T00:00:00-06:00`).order('hora').range(a, b))
+  return rows.map((r) => ({ at: r.hora, lat: r.lat, lng: r.lng, speed: r.velocidad ?? undefined }))
+}
+
+/** Zonas habituales de un conductor: por donde ha pasado 2 días o más. */
+export const loadZones = (driverId: string): Promise<Zone[]> =>
+  all((a, b) => supabase.from('zonas_conductor').select('x, y').eq('conductor_id', driverId).gte('dias', 2).order('x').order('y').range(a, b))
+
 const VEHICULO_COLS = 'id, unidad, marca, modelo, anio, placas, color, vin, km_actual, estado, notas, fecha_compra, orion_equipo_id, creado_en'
 
 export async function loadData(): Promise<Data> {
   const fotos = 'fotos(id, etiqueta, con_danio, orden, archivos(clave))'
   const [
     usuarios, vehiculos, llantas, conductores, rentasBasicas, rentas, cargos, pagos, km, servicios,
-    incidentes, inspecciones, gastos, orion, tipos, precios, gps, plantillas, polizas, revisiones, pernoctas,
+    incidentes, inspecciones, gastos, orion, tipos, precios, gps, plantillas, polizas, revisiones, pernoctas, rutas,
   ] = await Promise.all([
     all((a, b) => supabase.from('usuarios').select('id, nombre, correo, rol, permisos, activo').order('nombre').range(a, b)),
     // Sin precio_compra: solo lo lee quien tiene el permiso de finanzas, con precios_compra().
@@ -90,6 +120,7 @@ export async function loadData(): Promise<Data> {
     all((a, b) => supabase.from('revisiones_multas').select('*').order('id').range(a, b)),
     all((a, b) => supabase.from('pernoctas').select('renta_id, fecha, lat, lng, minutos, ultimo_reporte')
       .gte('fecha', addDays(TODAY, -30)).order('fecha').order('renta_id').range(a, b)),
+    loadRoutes(),
   ])
   const precio = new Map(precios.map((p) => [p.vehiculo_id, p.precio_compra ?? 0]))
 
@@ -197,6 +228,7 @@ export async function loadData(): Promise<Data> {
       id: x.id, vehicleId: x.vehiculo_id, date: x.fecha, rentalId: x.renta_id ?? undefined, returned: x.renta_estado === 'finalizada',
       userId: x.registrado_por ?? '',
     })),
+    ...rutas,
     nights: pernoctas.map((n) => ({ rentalId: n.renta_id, date: n.fecha, lat: n.lat, lng: n.lng, minutes: n.minutos, lastReport: n.ultimo_reporte ?? undefined })),
     policies: polizas.map((p) => ({
       id: p.id, vehicleId: p.vehiculo_id, insurer: p.aseguradora, number: p.numero, coverage: p.cobertura as Data['policies'][number]['coverage'],

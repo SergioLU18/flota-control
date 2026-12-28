@@ -1,5 +1,5 @@
 // Reglas de negocio derivadas. En producción vivirían en el backend (servicios/consultas SQL).
-import type { Coverage, Data, DocType, Driver, GpsPosition, LatLng, MileageRecord, Night, Permission, Policy, Rental, Service, Vehicle } from '../data/types'
+import type { Coverage, Data, DocType, Driver, GpsPosition, LatLng, MileageRecord, Night, Permission, Policy, Rental, RouteAlert, Service, Vehicle } from '../data/types'
 import { CURRENT_MONDAY, TODAY, addDays, diffDays, fecha, mondayOf } from './format'
 
 export const MAINTENANCE_INTERVAL = 10000
@@ -270,10 +270,55 @@ export function homeCheck(d: Pick<Data, 'rentals' | 'nights' | 'gps'>, dr: Drive
   return { level, home, away, nights, last: nights.find((n) => n.date === lastNight(today, now)) }
 }
 
+// ---------- Rutas ----------
+// Las reglas (3 km, 10 km al límite, 2 reportes seguidos) las aplica la base: vigilar_rutas en la migración 20261228000400.
+/** Días con movimiento que se aprende de un conductor antes de avisar por rutas inusuales. */
+export const LEARN_DAYS = 7
+const ROUTE_ORDER = ['estado', 'ruta', 'limite']
+const byUrgency = (a: RouteAlert, b: RouteAlert) => ROUTE_ORDER.indexOf(a.kind) - ROUTE_ORDER.indexOf(b.kind) || b.start.localeCompare(a.start)
+
+/** Avisos que siguen abiertos y nadie ha atendido: el más grave de cada coche. */
+export function openRouteAlerts(d: Pick<Data, 'routeAlerts'>) {
+  const seen = new Set<string>()
+  return d.routeAlerts.filter((a) => !a.end && !a.resolution).sort(byUrgency)
+    .filter((a) => !seen.has(a.vehicleId) && seen.add(a.vehicleId))
+}
+
+/** Avisos sin atender de coches que ya volvieron (acercarse al límite y regresar no hace falta revisarlo). */
+export const pastRouteAlerts = (d: Pick<Data, 'routeAlerts'>) => d.routeAlerts.filter((a) => a.end && !a.resolution && a.kind !== 'limite')
+
+/** "C-5 (Ana): está fuera de Yucatán, a 12 km del límite". */
+export function routeAlertText(d: Data, a: RouteAlert) {
+  const v = d.vehicles.find((x) => x.id === a.vehicleId)
+  const dr = d.drivers.find((x) => x.id === d.rentals.find((r) => r.id === a.rentalId)?.driverId)
+  const w = d.watch.find((x) => x.vehicleId === a.vehicleId)
+  const who = `${v ? carName(v) : 'Coche'} (${dr?.name ?? 'sin rentar'})`
+  if (a.end) return `${who}: ${a.kind === 'estado' ? `salió de Yucatán (hasta ${distancia(a.meters)} del límite)` : `anduvo fuera de sus rutas (hasta a ${distancia(a.meters)})`} y ya volvió`
+  const what = a.kind === 'estado' ? `está fuera de Yucatán, a ${distancia(w?.borderMeters ?? a.meters)} del límite`
+    : a.kind === 'ruta' ? `está a ${distancia(w?.zoneMeters ?? a.meters)} de sus rutas habituales`
+    : `está a ${distancia(w?.borderMeters ?? a.meters)} de salir de Yucatán`
+  const silent = d.gps.some((g) => g.vehicleId === a.vehicleId && g.status === 'sin_senal')
+  return `${who}: ${what}${silent ? ' y el GPS dejó de reportar' : ''}`
+}
+
+export type RouteLevel = 'ruta_estado' | 'ruta_ruta' | 'ruta_limite' | 'ruta_normal' | 'ruta_aprendiendo' | 'ruta_sin_renta' | 'sin_gps'
+/** Cómo va un coche ahora, aunque su aviso ya esté atendido. */
+export function routeLevel(d: Pick<Data, 'routeAlerts' | 'watch'>, vehicleId: string): RouteLevel {
+  const w = d.watch.find((x) => x.vehicleId === vehicleId)
+  if (!w) return 'sin_gps'
+  const open = d.routeAlerts.filter((a) => !a.end && a.vehicleId === vehicleId).sort(byUrgency)[0]
+  if (open) return `ruta_${open.kind}`
+  return !w.rentalId ? 'ruta_sin_renta' : w.days < LEARN_DAYS ? 'ruta_aprendiendo' : 'ruta_normal'
+}
+
 /** Avisos internos que se muestran en el dashboard. `perm`: además de poder abrir `to`, lo que hace falta para verlo. */
 export function alerts(d: Data) {
   const out: { level: 'alta' | 'media'; text: string; to: string; perm?: Permission }[] = []
-  // El dashboard solo muestra los primeros avisos: primero dónde durmieron los coches (riesgo de robo) y luego las multas.
+  // Lo más urgente: coches que en este momento van fuera de sus rutas o del estado.
+  const toRoutes = { to: '/orion?tab=rutas', perm: 'orion.ver' as const }
+  openRouteAlerts(d).forEach((a) => out.push({ ...toRoutes, level: a.kind === 'limite' ? 'media' : 'alta', text: routeAlertText(d, a) }))
+  pastRouteAlerts(d).forEach((a) => out.push({ ...toRoutes, level: 'media', text: routeAlertText(d, a) }))
+  // El dashboard solo muestra los primeros avisos: luego dónde durmieron los coches (riesgo de robo) y después las multas.
   let unlocated = 0
   d.rentals.filter((r) => r.status === 'activa').forEach((r) => {
     const dr = d.drivers.find((x) => x.id === r.driverId)

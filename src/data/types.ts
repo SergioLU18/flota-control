@@ -324,6 +324,42 @@ export interface Night extends LatLng {
   lastReport?: string
 }
 
+/** estado = fuera de Yucatán; ruta = lejos de las zonas habituales del conductor; limite = cerca de salir del estado. */
+export type RouteAlertKind = 'estado' | 'ruta' | 'limite'
+
+/** Aviso de ruta (alertas_ruta). Lo abre y lo cierra la tarea `rutas`; una persona lo marca como normal o revisado. */
+export interface RouteAlert extends LatLng {
+  id: string
+  vehicleId: string
+  rentalId?: string
+  kind: RouteAlertKind
+  start: string
+  /** Cuando volvió. Vacío: sigue así. */
+  end?: string
+  /** estado y ruta: lo más lejos que llegó; limite: lo más cerca que estuvo. */
+  meters: number
+  resolution?: 'normal' | 'revisada'
+  note: string
+  userId?: string
+  reviewedAt?: string
+}
+
+/** Cómo va cada coche contra sus rutas, con su último reporte (vigilancia). */
+export interface CarWatch {
+  vehicleId: string
+  rentalId?: string
+  /** Días que se llevan aprendidos del conductor. */
+  days: number
+  /** Metros a su zona habitual más cercana. */
+  zoneMeters?: number
+  /** Metros al límite de Yucatán. */
+  borderMeters: number
+}
+
+export interface TrackPoint extends LatLng { at: string; speed?: number }
+/** Cuadro de ~1 km por donde pasa seguido un conductor: esquina suroeste, en centésimas de grado. */
+export interface Zone { x: number; y: number }
+
 export interface OrionState {
   status: 'pendiente' | 'conectado' | 'error'
   lastSync?: string
@@ -360,4 +396,7 @@ export interface Data {
   fineChecks: FineCheck[]
   /** Últimos 30 días. */
   nights: Night[]
+  watch: CarWatch[]
+  /** Los abiertos y los de los últimos 30 días, del más reciente al más viejo. */
+  routeAlerts: RouteAlert[]
 }

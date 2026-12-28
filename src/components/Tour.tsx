@@ -178,6 +178,8 @@ const GUIAS: Record<string, Paso[]> = {
     { ruta: '/orion', t: 'mapa', titulo: 'Mapa y tabla',
       texto: <>Pulsa <b>Ver</b> en un renglón para centrar ese coche en el mapa. El <b>km Orión</b> va junto al <b>km capturado</b> para detectar diferencias.</> },
     { ruta: '/orion', t: 'filtro-gps', titulo: 'Filtra por estado', texto: 'Por ejemplo, solo los que están sin señal.' },
+    { ruta: '/orion', t: 'tab-rutas', titulo: '¿Va por donde siempre?',
+      texto: 'La app aprende por dónde se mueve cada conductor y avisa si el coche se aleja de ahí o sale de Yucatán. Si era normal, márcalo y lo aprende.' },
     { ruta: '/orion', t: 'tab-noches', titulo: '¿Dónde durmieron?',
       texto: 'Compara dónde pasó la noche cada coche rentado con la casa del conductor. Abre al conductor para ubicar su casa y ver noche por noche.' },
   ],

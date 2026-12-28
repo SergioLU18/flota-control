@@ -1006,3 +1006,9 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-3)
 .night-green { fill: var(--green); }
 .night-red { fill: var(--red); }
 .night-gray { fill: var(--muted); }
+
+/* Recorrido y zonas habituales (RouteMap) */
+.route-zone { stroke: none; fill: var(--accent); fill-opacity: .16; }
+.route-line { stroke: var(--red); stroke-width: 3; fill: none; }
+.route-end { fill: var(--red); }
+.route-start { fill: var(--muted); }
