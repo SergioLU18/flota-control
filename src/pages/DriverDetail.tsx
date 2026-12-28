@@ -153,7 +153,7 @@ export default function DriverDetail() {
               return (
                 <tr key={r.id}>
                   <td><Link to={`/flota/${v.id}`}>{carName(v)}</Link> <span className="muted small">{v.plates}</span></td>
-                  <td>{fecha(r.startDate)}</td><td>{r.endDate ? fecha(r.endDate) : <StatusBadge value="activa" />}</td>
+                  <td>{fecha(r.startDate)}</td><td>{r.endDate ? fecha(r.endDate) : <StatusBadge value={r.paused ? 'pausada' : 'activa'} />}</td>
                   {seesRentals && <td className="num">{mxn(r.weeklyRate)}</td>}
                   <td className="num">{((r.endKm ?? v.currentKm) - r.startKm).toLocaleString('es-MX')}</td>
                   {seesRentals && <td><StatusBadge value={r.depositStatus} /> <span className="muted small">{mxn(r.deposit)}</span>

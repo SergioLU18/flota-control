@@ -118,7 +118,7 @@ const GUIAS: Record<string, Paso[]> = {
     formulario('Así se asigna',
       <>Elige un coche <b>disponible</b> y un conductor sin renta activa, la fecha, la tarifa semanal y el depósito; el km de entrega se toma del coche. Al guardar, el coche pasa a <b>Rentado</b> y puedes seguir directo a la inspección de entrega con fotos.</>),
     { ruta: '/rentas', t: 'acciones-fila', titulo: 'Cada renta activa',
-      texto: <><b>Pago</b> registra lo que entregó el conductor, <b>Editar</b> cambia tarifa o depósito y <b>Finalizar</b> pide el km de devolución y qué pasa con el depósito: se devuelve, se aplica al adeudo o queda retenido.</> },
+      texto: <><b>Pago</b> registra lo que entregó el conductor, <b>Editar</b> cambia tarifa o depósito, <b>Pausar</b> deja de cobrar sin quitarle el coche y <b>Finalizar</b> pide el km de devolución y qué pasa con el depósito: se devuelve, se aplica al adeudo o queda retenido.</> },
     { ruta: '/rentas', t: 'tab-finalizada', titulo: 'Rentas pasadas', texto: <>Pulsa <b>Finalizadas</b>: el historial, con el saldo que haya quedado pendiente.</>, avance: 'click' },
   ],
   cobranza: [
@@ -127,6 +127,8 @@ const GUIAS: Record<string, Paso[]> = {
       <>Elige la renta, la fecha, el monto y el método: <b>efectivo</b> o <b>transferencia</b>. Anota el folio o quién recibió el efectivo. No hay cobro en línea: solo se registra lo que ya se pagó.</>),
     { ruta: '/cobranza', t: 'indicadores', titulo: 'Cómo va la cobranza',
       texto: 'Cobrado en la semana y en el mes, adeudo total (con los saldos a favor y los depósitos en garantía aparte) y el histórico.' },
+    { ruta: '/cobranza', t: 'cobranza-bajas', titulo: 'Activos y bajas',
+      texto: <>La lista abre solo con los conductores que se están cobrando. En <b>Bajas y pausas</b> están los que tienen la renta en pausa o ya no traen coche, con lo que quedaron a deber. Pulsa a cualquiera para ver su resumen, cobrarle o pausar su renta.</> },
     { ruta: '/cobranza', t: 'tab-pagos', titulo: 'Historial de pagos', texto: <>Pulsa <b>Pagos</b>.</>, avance: 'click' },
     { ruta: '/cobranza', t: 'pagos', titulo: 'Pagos registrados',
       texto: <>Exporta el histórico a Excel con el botón de arriba. Un pago mal capturado se <b>Cancela</b> con un motivo: queda tachado y en la auditoría, no se borra.</> },

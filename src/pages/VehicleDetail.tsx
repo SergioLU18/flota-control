@@ -112,6 +112,7 @@ export default function VehicleDetail() {
               <dl className="dl">
                 <dt>Conductor</dt><dd><Link to={`/conductores/${driver.id}`}>{driver.name}</Link></dd>
                 <dt>Desde</dt><dd>{fecha(r.startDate)}</dd>
+                {r.paused && <><dt>En pausa</dt><dd>Desde el {fecha(r.paused.since)} · {r.paused.reason}</dd></>}
                 {seesRentals && <><dt>Tarifa</dt><dd>{mxn(r.weeklyRate)} / semana{canRate && <> · <button className="link" onClick={() => setModal('rate')}>Cambiar</button></>}</dd></>}
                 {seesRentals && <><dt>Depósito</dt><dd>{mxn(r.deposit)} <StatusBadge value={r.depositStatus} /></dd></>}
                 {seesMoney && <><dt>Saldo</dt><dd className={rentalBalance(data, r.id).balance > 0 ? 'neg' : 'pos'}>{mxn(rentalBalance(data, r.id).balance)}</dd></>}
@@ -155,7 +156,7 @@ export default function VehicleDetail() {
                 {rentals.map((x) => (
                   <tr key={x.id}>
                     <td><Link to={`/conductores/${x.driverId}`}>{L.driver(x.driverId)?.name}</Link></td>
-                    <td className="small">{fecha(x.startDate)} – {x.endDate ? fecha(x.endDate) : <StatusBadge value="activa" />}</td>
+                    <td className="small">{fecha(x.startDate)} – {x.endDate ? fecha(x.endDate) : <StatusBadge value={x.paused ? 'pausada' : 'activa'} />}</td>
                     {seesMoney && <td className="num">{mxn(rentalBalance(data, x.id).balance)}</td>}
                   </tr>
                 ))}

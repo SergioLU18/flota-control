@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../data/store'
 import { Badge, Card, PageHeader, Progress, Stat, StatusBadge } from '../components/ui'
 import { Icon } from '../components/Icon'
-import { carName, inFleet, activeRentalOfDriver, alerts, driverBalance, globalBalance, maintenanceStatus, monthIncome, rentalBalance, weekIncome, MAINTENANCE_INTERVAL } from '../lib/calc'
+import { carName, inFleet, activeRentalOfDriver, alerts, driverBalance, globalBalance, isBilling, maintenanceStatus, monthIncome, rentalBalance, weekIncome, MAINTENANCE_INTERVAL } from '../lib/calc'
 import { CURRENT_MONDAY, TODAY, addDays, km, mes, mxn, rangoFechas } from '../lib/format'
 import { can } from '../data/permissions'
 import { canOpen } from '../data/modules'
@@ -28,7 +28,7 @@ export default function Dashboard() {
     .slice(0, 6)
 
   // Los cargos de la semana se generan al empezar la semana: una renta activa con saldo en contra no ha cubierto la semana.
-  const weekPending = data.rentals.filter((r) => r.status === 'activa' && rentalBalance(data, r.id).balance > 0).length
+  const weekPending = data.rentals.filter((r) => isBilling(r) && rentalBalance(data, r.id).balance > 0).length
   const g = globalBalance(data)
 
   return (

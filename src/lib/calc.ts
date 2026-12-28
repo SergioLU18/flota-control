@@ -48,6 +48,9 @@ export const globalBalance = (d: Data) => {
 export const activeRentalOf = (d: Data, vehicleId: string) => d.rentals.find((r) => r.vehicleId === vehicleId && r.status === 'activa')
 export const activeRentalOfDriver = (d: Data, driverId: string) => d.rentals.find((r) => r.driverId === driverId && r.status === 'activa')
 
+/** Renta que se está cobrando: activa y sin pausa. */
+export const isBilling = (r: Rental) => r.status === 'activa' && !r.paused
+
 export const incomeBetween = (d: Data, from: string, to: string) =>
   sum(validPayments(d).filter((p) => p.date >= from && p.date <= to).map((p) => p.amount))
 export const weekIncome = (d: Data) => incomeBetween(d, CURRENT_MONDAY, addDays(CURRENT_MONDAY, 6))

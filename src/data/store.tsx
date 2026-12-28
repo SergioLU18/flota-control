@@ -210,6 +210,16 @@ function useStoreValue() {
     endRental: (id: string, endDate: string, endKm: number, depositStatus: Rental['depositStatus']) => write(async () =>
       must(await supabase.rpc('finalizar_renta', { p_renta_id: id, p_km_devolucion: endKm, p_deposito_estado: depositStatus, p_fecha_fin: endDate }))),
 
+    /** Permiso "rentas.editar". `since`: el primer día que ya no se cobra; las semanas cobradas desde ahí se cancelan. */
+    pauseRental: (id: string, reason: string, since: string) => write(async () => {
+      must(await supabase.rpc('pausar_renta', { p_renta_id: id, p_motivo: reason, p_desde: since }))
+    }),
+
+    /** Permiso "rentas.editar". `from`: el primer día que se vuelve a cobrar; los días en pausa no se cobran. */
+    resumeRental: (id: string, from: string) => write(async () => {
+      must(await supabase.rpc('reanudar_renta', { p_renta_id: id, p_desde: from }))
+    }),
+
     /** Depósito que quedó retenido: se devuelve o se aplica al adeudo. Regresa cuánto aplicó. */
     resolveDeposit: (rentalId: string, status: 'devuelto' | 'aplicado') => write(async () =>
       must(await supabase.rpc('resolver_deposito', { p_renta_id: rentalId, p_estado: status }))),

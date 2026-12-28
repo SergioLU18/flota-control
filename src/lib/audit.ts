@@ -150,6 +150,7 @@ const FIELD_LABEL: Record<string, string> = {
   posicion: 'Posición', precio_compra: 'Precio de compra', registrado_por: 'Registró', reinicia_contador: 'Reinicia contador',
   renta_estado: 'Estado de la renta', renta_id: 'Renta', responsable: 'Responsable', retirada_en: 'Retirada el', rol: 'Rol', servicio_id: 'Servicio', subido_por: 'Subió',
   taller: 'Taller', tarifa_semanal: 'Tarifa semanal', telefono: 'Teléfono', tipo: 'Tipo', tipo_servicio_id: 'Tipo de servicio',
+  pausada_desde: 'En pausa desde', motivo_pausa: 'Motivo de la pausa', cobrar_desde: 'Se cobra de nuevo desde',
   unidad: 'Unidad', vehiculo_id: 'Coche', vence: 'Vence', vin: 'VIN',
 }
 const fieldLabel = (k: string) => FIELD_LABEL[k] ?? (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ')

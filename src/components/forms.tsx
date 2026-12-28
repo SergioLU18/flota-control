@@ -333,6 +333,44 @@ export function EndRentalForm({ rental, onDone }: { rental: Rental; onDone: () =
   )
 }
 
+/** Pausar: deja de cobrarse, pero el coche sigue asignado. */
+export function PauseRentalForm({ rental, onDone }: { rental: Rental; onDone: () => void }) {
+  const { data, pauseRental } = useStore()
+  const [f, setF] = useState({ since: TODAY, reason: '' })
+  const [error, setError] = useState('')
+  const weeks = data.charges.filter((c) => c.rentalId === rental.id && c.kind === 'renta' && !c.voided)
+  const voided = weeks.filter((c) => c.periodStart >= f.since)
+  const current = weeks.find((c) => c.periodStart < f.since && c.periodEnd >= f.since)
+  return (
+    <FormShell submit="Pausar renta" error={error} onSubmit={async () => {
+      if (!f.reason.trim()) return setError('Escribe el motivo.')
+      setError('')
+      await pauseRental(rental.id, f.reason.trim(), f.since); onDone()
+    }}>
+      <p className="field-full muted">{data.drivers.find((d) => d.id === rental.driverId)?.name} · {vehicleLabel(data.vehicles.find((v) => v.id === rental.vehicleId)!)}</p>
+      <Field label="Ya no se cobra desde"><DatePicker label="Ya no se cobra desde" value={f.since} onChange={(since) => setF({ ...f, since })} min={rental.startDate} max={TODAY} /></Field>
+      <Field label="Motivo (obligatorio)" full><input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="Ej. baja del conductor, incapacidad" /></Field>
+      <p className="field-full muted small">
+        {voided.length > 0 && <>Se {voided.length === 1 ? 'cancela 1 cargo' : `cancelan ${voided.length} cargos`} de renta desde esa fecha ({mxn(voided.reduce((a, c) => a + c.amount, 0))}). </>}
+        {current && <>La semana del {fecha(current.periodStart)} se queda cobrada completa; si toca menos, corrige ese cargo en Cobranza. </>}
+        El resto del adeudo se conserva y el coche sigue asignado al conductor. Si ya lo devolvió, usa "Finalizar" para poder rentarlo otra vez.
+      </p>
+    </FormShell>
+  )
+}
+
+export function ResumeRentalForm({ rental, onDone }: { rental: Rental; onDone: () => void }) {
+  const { data, resumeRental } = useStore()
+  const [from, setFrom] = useState(TODAY)
+  return (
+    <FormShell submit="Reanudar renta" onSubmit={async () => { await resumeRental(rental.id, from); onDone() }}>
+      <p className="field-full muted">{data.drivers.find((d) => d.id === rental.driverId)?.name} · en pausa desde el {fecha(rental.paused?.since)} ({rental.paused?.reason})</p>
+      <Field label="Se cobra desde"><DatePicker label="Se cobra desde" value={from} onChange={setFrom} min={rental.paused?.since} max={TODAY} /></Field>
+      <p className="field-full muted small">De ese día al domingo se cobra la parte proporcional de la tarifa ({mxn(rental.weeklyRate)}/sem) y después cada semana completa. Los días en pausa no se cobran.</p>
+    </FormShell>
+  )
+}
+
 // ---------- Pagos ----------
 // El depósito no se aplica desde aquí: lo aplican "Finalizar renta" y "Resolver depósito", que nunca pasan de lo
 // que queda del depósito ni del adeudo (la base también lo valida).
@@ -357,7 +395,7 @@ export function PaymentForm({ rentalId, driverId, onDone }: { rentalId?: string;
     }}>
       <Field label="Renta (conductor · coche)" full hint={r && <>Saldo actual: <b className={bal > 0 ? 'neg' : ''}>{mxn(bal)}</b> · Tarifa {mxn(r.weeklyRate)}/sem</>}>
         <Select label="Renta" value={f.rentalId} onChange={(id) => setF({ ...f, rentalId: id })} disabled={!!rentalId}
-          options={options.map((x) => ({ value: x.id, label: label(x), hint: x.status === 'finalizada' ? 'finalizada' : undefined }))} />
+          options={options.map((x) => ({ value: x.id, label: label(x), hint: x.status === 'finalizada' ? 'finalizada' : x.paused ? 'en pausa' : undefined }))} />
       </Field>
       <Field label="Fecha"><DatePicker value={f.date} onChange={(date) => setF({ ...f, date })} /></Field>
       <Field label="Monto (MXN)">

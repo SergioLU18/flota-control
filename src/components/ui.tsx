@@ -12,7 +12,7 @@ export function Badge({ tone = 'gray', children }: { tone?: Tone; children: Reac
 
 const STATUS: Record<string, [Tone, string]> = {
   disponible: ['green', 'Disponible'], rentado: ['blue', 'Rentado'], taller: ['amber', 'En taller'], baja: ['gray', 'Dado de baja'],
-  activa: ['blue', 'Activa'], finalizada: ['gray', 'Finalizada'],
+  activa: ['blue', 'Activa'], pausada: ['amber', 'En pausa'], finalizada: ['gray', 'Finalizada'],
   ok: ['green', 'Al día'], proximo: ['amber', 'Próximo'], vencido: ['red', 'Vencido'],
   abierto: ['amber', 'Abierto'], cerrado: ['gray', 'Cerrado'],
   entrega: ['blue', 'Entrega'], intermedia: ['amber', 'Intermedia'], recepcion: ['violet', 'Recepción'],

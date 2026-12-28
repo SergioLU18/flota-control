@@ -127,6 +127,8 @@ export interface Rental {
   startKm: number
   endKm?: number
   status: 'activa' | 'finalizada'
+  /** En pausa (sigue activa y con el coche asignado): desde ese día no se cobra. */
+  paused?: { since: string; reason: string }
   notes?: string
   /** Sin permiso para ver rentas, cobranza ni finanzas: solo llega qué coche tiene quién (tarifa y depósito en 0). */
   restricted?: boolean

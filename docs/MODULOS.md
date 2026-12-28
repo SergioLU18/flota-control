@@ -22,7 +22,7 @@ Este documento explica qué hace cada módulo y qué reglas sigue. Cada sección
 |---|---|---|---|
 | Flota | Lista de coches, su expediente y sus pólizas de seguro | Alta, edición y mandar a taller | Dar de baja o reactivar · Seguros (registrar, renovar y cancelar pólizas) |
 | Conductores | Expediente, documentos y referencias | Alta, edición y documentos | Lista negra |
-| Rentas | Rentas con tarifa y depósito | Iniciar y finalizar rentas, resolver el depósito | Cambiar tarifa y depósito de una renta activa |
+| Rentas | Rentas con tarifa y depósito | Iniciar, pausar y finalizar rentas, resolver el depósito | Cambiar tarifa y depósito de una renta activa |
 | Cobranza | Cargos, pagos y saldos | Registrar pagos, cargos extra y generar las semanas | Cancelar pagos · Corregir o cancelar cargos |
 | Mantenimiento | Servicios, llantas, km y alertas | Registrar servicios, llantas y lecturas de km | Catálogo de tipos de servicio · Corregir una lectura de km |
 | Incidentes | Incidentes con costo y fotos | Registrar, editar, cerrar y reabrir | |
@@ -119,6 +119,10 @@ Reglas: nadie otorga un permiso que no tiene (ni lo pone en una plantilla), nadi
   - *Se aplica al adeudo*: se registra un pago de método "depósito aplicado" por lo que cubra del saldo, nunca más que el saldo ni más que el depósito. Si sobra, se devuelve al conductor.
   - *Queda retenido*: después se resuelve desde el expediente del conductor (Coches rentados → Resolver), devolviéndolo o aplicándolo.
   - Cobranza muestra cuánto suman los depósitos retenidos. No son ingreso.
+- **Pausar renta** (permiso Rentas · editar, con motivo): deja de cobrarse desde la fecha que se elija, por ejemplo cuando el conductor se da de baja.
+  - Los cargos de renta que empiezan ese día o después se cancelan solos. La semana en curso se queda completa; si toca menos, se corrige el cargo.
+  - El resto del adeudo se conserva y el coche **sigue asignado** al conductor. Si ya lo devolvió, la renta se finaliza.
+  - **Reanudar** pide desde qué día se vuelve a cobrar: la parte proporcional hasta el domingo y después semanas completas. Los días en pausa no se cobran.
 - **Editar tarifa y depósito** de una renta activa (permiso Rentas · cambiar tarifa). La nueva tarifa aplica a los cargos siguientes; los ya generados no cambian.
 
 **Reglas**
@@ -144,6 +148,8 @@ Reglas: nadie otorga un permiso que no tiene (ni lo pone en una plantilla), nadi
   - El depósito no se aplica como pago a mano: lo aplican "Finalizar renta" y "Resolver depósito". La base rechaza aplicar más de lo que queda del depósito.
   - A un conductor que ya devolvió el coche y quedó debiendo se le registra el pago desde su expediente.
 - **Saldos:** por conductor, por coche y total global (cargado − pagado). El adeudo total suma solo a los conductores que deben; los saldos a favor (pagos adelantados) se muestran aparte y no reducen la deuda de otros.
+  - Las listas abren solo con los **activos** (renta activa y sin pausa). En **Bajas y pausas** están los conductores con la renta en pausa o que ya no tienen coche. El adeudo total los incluye a todos y dice cuánto es de bajas y pausas.
+  - Al pulsar un conductor o un coche se abre su **resumen**: saldo, renta actual, rentas pasadas con saldo y últimos movimientos. Desde ahí se registra un pago, se pausa o reanuda la renta y se finaliza, según los permisos de cada quien.
 - **Pagos y cargos** se buscan por conductor, placas, unidad, notas o concepto y por rango de fechas. Los cargos muestran por omisión la semana actual y la anterior.
 - Pagos parciales: el saldo simplemente queda pendiente.
 - **Cancelar un pago** mal capturado (permiso Cobranza · cancelar pagos, con motivo obligatorio). El pago no se borra: queda tachado, deja de contar para el saldo y la cancelación queda en la auditoría. Si el monto estaba mal, se registra el pago correcto.

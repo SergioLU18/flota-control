@@ -1,26 +1,32 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useLookup, useStore } from '../data/store'
 import { Badge, Card, Field, Modal, PageHeader, ShowMore, Stat, StatusBadge, Tabs, norm, useShowMore } from '../components/ui'
 import { Icon } from '../components/Icon'
+import { BalanceModal, type BalanceTarget } from '../components/BalanceModal'
 import { CorrectChargeForm, PaymentForm } from '../components/forms'
-import { carName, depositsHeld, driverBalance, globalBalance, monthIncome, vehicleBalance, weekIncome } from '../lib/calc'
+import { carName, depositsHeld, driverBalance, globalBalance, isBilling, monthIncome, vehicleBalance, weekIncome } from '../lib/calc'
 import { CURRENT_MONDAY, TODAY, addDays, fecha, fechaCorta, mes, mxn } from '../lib/format'
 import type { PaymentMethod } from '../data/types'
 import { downloadCsv } from '../lib/files'
 import { DateRangePicker } from '../components/pickers'
-import type { Charge, Payment } from '../data/types'
+import type { Charge, Payment, Rental } from '../data/types'
 import { can } from '../data/permissions'
 
 type Tab = 'conductores' | 'coches' | 'pagos' | 'cargos'
 
 const METHOD: Record<PaymentMethod, string> = { efectivo: 'efectivo', transferencia: 'transferencia', deposito: 'depósito aplicado' }
 
+/** Por qué un conductor no está entre los activos. */
+const situation = (paused: Rental['paused']) => paused
+  ? <><StatusBadge value="pausada" /> <span className="muted small">desde el {fecha(paused.since)} · {paused.reason}</span></>
+  : <Badge>Sin renta</Badge>
+
 export default function Billing() {
   const { data, user, voidPayment } = useStore()
   const L = useLookup()
   const [tab, setTab] = useState<Tab>('conductores')
   const [paying, setPaying] = useState(false)
+  const [detail, setDetail] = useState<BalanceTarget | null>(null)
   const [voiding, setVoiding] = useState<Payment | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,6 +39,29 @@ export default function Billing() {
 
   const byDriver = data.drivers.map((d) => ({ d, ...driverBalance(data, d.id) })).filter((x) => x.charged > 0).sort((a, b) => b.balance - a.balance)
   const byVehicle = data.vehicles.map((v) => ({ v, ...vehicleBalance(data, v.id) })).filter((x) => x.charged > 0).sort((a, b) => b.balance - a.balance)
+  // Los saldos abren solo con lo que se está cobrando; lo que está en pausa o ya sin renta va aparte.
+  // El adeudo total los sigue incluyendo a todos.
+  const [scope, setScope] = useState<'activos' | 'bajas'>('activos')
+  const billing = data.rentals.filter(isBilling)
+  const activeDrivers = new Set(billing.map((r) => r.driverId))
+  const activeVehicles = new Set(billing.map((r) => r.vehicleId))
+  const inScope = (active: boolean) => active === (scope === 'activos')
+  const shownDrivers = byDriver.filter((x) => inScope(activeDrivers.has(x.d.id)))
+  const shownVehicles = byVehicle.filter((x) => inScope(activeVehicles.has(x.v.id)))
+  const inactiveDebt = byDriver.filter((x) => !activeDrivers.has(x.d.id) && x.balance > 0).reduce((a, x) => a + x.balance, 0)
+  const totalRow = (rows: { charged: number; paid: number; balance: number }[], span: number) => {
+    const sum = (k: 'charged' | 'paid' | 'balance') => mxn(rows.reduce((a, x) => a + x[k], 0))
+    return <tfoot><tr className="total"><td colSpan={span}>Total</td><td className="num">{sum('charged')}</td><td className="num">{sum('paid')}</td><td className="num">{sum('balance')}</td></tr></tfoot>
+  }
+  const emptyRow = <tr><td colSpan={5} className="muted">Nada que mostrar aquí.</td></tr>
+  const scopeButtons = (active: number, total: number, labels: [string, string]) => (
+    <div className="toolbar">
+      <div className="segmented" data-tour="cobranza-bajas">
+        <button type="button" aria-pressed={scope === 'activos'} className={scope === 'activos' ? 'active' : ''} onClick={() => setScope('activos')}>{labels[0]} ({active})</button>
+        <button type="button" aria-pressed={scope === 'bajas'} className={scope === 'bajas' ? 'active' : ''} onClick={() => setScope('bajas')}>{labels[1]} ({total - active})</button>
+      </div>
+    </div>
+  )
   // Pagos y cargos: búsqueda por conductor, placas, unidad, notas o concepto, y rango de fechas.
   const [pf, setPf] = useState({ q: '', from: '', to: '' })
   const [cf, setCf] = useState({ q: '', from: addDays(CURRENT_MONDAY, -7), to: '' })
@@ -77,28 +106,29 @@ export default function Billing() {
         <Stat label="Cobrado esta semana" value={mxn(weekIncome(data))} icon="trend" tone="green" />
         <Stat label={`Cobrado en ${mes(TODAY.slice(0, 7))}`} value={mxn(monthIncome(data))} icon="calendar" />
         <Stat label="Adeudo total" value={mxn(g.debt)} tone="red" icon="wallet"
-          hint={<>{g.credit ? <>Saldos a favor: {mxn(g.credit)} · </> : null}Depósitos en garantía: {mxn(depositsHeld(data))}</>} />
+          hint={<>{g.credit ? <>Saldos a favor: {mxn(g.credit)} · </> : null}{inactiveDebt > 0 && <>De bajas y pausas: {mxn(inactiveDebt)} · </>}Depósitos en garantía: {mxn(depositsHeld(data))}</>} />
         <Stat label="Histórico cobrado" value={mxn(g.paid)} hint={`de ${mxn(g.charged)} cargado`} icon="cash" />
       </div>
 
       <Tabs value={tab} onChange={setTab} tabs={[['conductores', 'Saldo por conductor'], ['coches', 'Saldo por coche'], ['pagos', 'Pagos'], ['cargos', 'Cargos recientes']]} />
 
       {tab === 'conductores' && (
-        <Card><div className="table-wrap"><table className="table">
-          <thead><tr><th>Conductor</th><th className="num">Cargado</th><th className="num">Pagado</th><th className="num">Saldo</th></tr></thead>
-          <tbody>{byDriver.map(({ d, charged, paid, balance }) => (
-            <tr key={d.id}><td><Link to={`/conductores/${d.id}`}>{d.name}</Link></td><td className="num">{mxn(charged)}</td><td className="num">{mxn(paid)}</td><td className={`num ${balance > 0 ? 'neg' : ''}`}>{mxn(balance)}</td></tr>
+        <Card>{scopeButtons(byDriver.filter((x) => activeDrivers.has(x.d.id)).length, byDriver.length, ['Activos', 'Bajas y pausas'])}<div className="table-wrap"><table className="table">
+          <thead><tr><th>Conductor</th>{scope === 'bajas' && <th>Situación</th>}<th className="num">Cargado</th><th className="num">Pagado</th><th className="num">Saldo</th></tr></thead>
+          <tbody>{!shownDrivers.length && emptyRow}{shownDrivers.map(({ d, charged, paid, balance }) => (
+            <tr key={d.id} className="clickable" onClick={() => setDetail({ kind: 'conductor', id: d.id })}><td><button type="button" className="cell-button">{d.name}</button></td>{scope === 'bajas' && <td>{situation(data.rentals.find((r) => r.paused && r.driverId === d.id)?.paused)}</td>}<td className="num">{mxn(charged)}</td><td className="num">{mxn(paid)}</td><td className={`num ${balance > 0 ? 'neg' : ''}`}>{mxn(balance)}</td></tr>
           ))}</tbody>
-          <tfoot><tr className="total"><td>Total</td><td className="num">{mxn(g.charged)}</td><td className="num">{mxn(g.paid)}</td><td className="num">{mxn(g.balance)}</td></tr></tfoot>
+          {totalRow(shownDrivers, scope === 'bajas' ? 2 : 1)}
         </table></div></Card>
       )}
 
       {tab === 'coches' && (
-        <Card><div className="table-wrap"><table className="table">
+        <Card>{scopeButtons(byVehicle.filter((x) => activeVehicles.has(x.v.id)).length, byVehicle.length, ['Con renta activa', 'Sin renta o en pausa'])}<div className="table-wrap"><table className="table">
           <thead><tr><th>Coche</th><th>Estado</th><th className="num">Cargado</th><th className="num">Pagado</th><th className="num">Saldo</th></tr></thead>
-          <tbody>{byVehicle.map(({ v, charged, paid, balance }) => (
-            <tr key={v.id}><td><Link to={`/flota/${v.id}`}>{carName(v)}</Link> <span className="muted small">{v.plates}</span></td><td><StatusBadge value={v.status} /></td><td className="num">{mxn(charged)}</td><td className="num">{mxn(paid)}</td><td className={`num ${balance > 0 ? 'neg' : ''}`}>{mxn(balance)}</td></tr>
+          <tbody>{!shownVehicles.length && emptyRow}{shownVehicles.map(({ v, charged, paid, balance }) => (
+            <tr key={v.id} className="clickable" onClick={() => setDetail({ kind: 'coche', id: v.id })}><td><button type="button" className="cell-button">{carName(v)}</button> <span className="muted small">{v.plates}</span></td><td><StatusBadge value={v.status} /> {data.rentals.some((r) => r.paused && r.vehicleId === v.id) && <StatusBadge value="pausada" />}</td><td className="num">{mxn(charged)}</td><td className="num">{mxn(paid)}</td><td className={`num ${balance > 0 ? 'neg' : ''}`}>{mxn(balance)}</td></tr>
           ))}</tbody>
+          {totalRow(shownVehicles, 2)}
         </table></div></Card>
       )}
 
@@ -151,6 +181,7 @@ export default function Billing() {
         </Card>
       )}
 
+      {detail && <BalanceModal target={detail} onClose={() => setDetail(null)} />}
       <Modal open={!!correcting} title="Corregir cargo" onClose={() => setCorrecting(null)}>{correcting && <CorrectChargeForm charge={correcting} onDone={() => setCorrecting(null)} />}</Modal>
       <Modal open={paying} title="Registrar pago" onClose={() => setPaying(false)}><PaymentForm onDone={() => setPaying(false)} /></Modal>
       <Modal open={!!voiding} title="Cancelar pago" onClose={() => setVoiding(null)}>

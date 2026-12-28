@@ -787,6 +787,8 @@ console.log('\nPermisos por módulo · escritura')
     ['conductores.editar', "select guardar_conductor(null, $1, '[]'::jsonb)", [{}]],
     ['rentas.editar', 'select iniciar_renta($1, $2, 3000)', [u(), u()]],
     ['rentas.editar', "select finalizar_renta($1, 1, 'devuelto')", [u()]],
+    ['rentas.editar', "select pausar_renta($1, 'x')", [u()]],
+    ['rentas.editar', 'select reanudar_renta($1)', [u()]],
     ['rentas.editar', "select resolver_deposito($1, 'devuelto')", [u()]],
     ['rentas.tarifa', 'select editar_renta($1, 1, 1)', [u()]],
     ['cobranza.cancelar_pago', "select cancelar_pago($1, 'x')", [u()]],
@@ -918,6 +920,75 @@ console.log('\nCargos de los lunes')
     const c = await one('select cancelado_en, motivo_cancelacion from cargos where id = $1', [ultima.id])
     ok(c.cancelado_en && /antes de que empezara/.test(c.motivo_cancelacion), 'si la renta termina antes de que empiece la semana cobrada, esa semana se cancela', JSON.stringify(c))
   })
+}
+
+console.log('\nPausar rentas')
+{
+  // Renta de 7,000 por semana (1,000 por día) entregada hace 5 lunes y cobrada hasta el domingo de esta semana.
+  const caso = (fn) => comoCon(['rentas.editar', 'cobranza.ver', 'bitacora.ver'], async () => {
+    const f = await one('select (hoy_merida() - (extract(isodow from hoy_merida())::int - 1))::text lunes, hoy_merida()::text hoy')
+    const dia = (n) => new Date(Date.parse(f.lunes) + n * 86400000).toISOString().slice(0, 10)
+    const renta = (await one('select iniciar_renta($1, $2, 7000, 0, $3) id', [id('v23'), id('d24'), dia(-35)])).id
+    const vigentes = () => q('select periodo_inicio::text ini, periodo_fin::text fin, monto::float from cargos where renta_id = $1 and cancelado_en is null order by 1', [renta])
+    const comoTarea = async (sql, params) => {
+      await db.exec('reset role')
+      const r = await one(sql, params)
+      await db.exec('set local role authenticated')
+      return r
+    }
+    const generar = async (hasta) => (await comoTarea('select generar_cargos($1, $2) n', [hasta, renta])).n
+    return fn({ renta, dia, vigentes, generar, comoTarea, hoy: f.hoy })
+  })
+
+  await caso(async ({ renta, dia, vigentes, generar }) => {
+    const antes = await vigentes()
+    await q("select pausar_renta($1, 'Baja del conductor', $2)", [renta, dia(-14)])
+    const tras = await vigentes()
+    const st = await one('select r.estado, v.estado coche from rentas r join vehiculos v on v.id = r.vehiculo_id where r.id = $1', [renta])
+    ok(antes.length === 6 && tras.length === 3 && tras.at(-1).fin === dia(-15) && st.estado === 'activa' && st.coche === 'rentado',
+      'pausar cancela las semanas desde esa fecha y el coche sigue asignado', JSON.stringify({ antes, tras, st }))
+    ok(await generar(dia(20)) === 0, 'en pausa no se generan cargos')
+    const acc = await one("select accion from auditoria where tabla = 'rentas' and registro_id = $1 order by id desc limit 1", [renta])
+    ok(acc.accion === 'Pausó renta: Baja del conductor', 'queda en la bitácora con su motivo', acc.accion)
+    // Reanudar el jueves de una semana que la pausa canceló.
+    await q('select reanudar_renta($1, $2)', [renta, dia(-4)])
+    const fin = await vigentes()
+    ok(fin.length === 5 && fin[3].ini === dia(-4) && fin[3].fin === dia(-1) && fin[3].monto === 4000 && fin[4].ini === dia(0) && fin[4].monto === 7000,
+      'reanudar cobra la parte hasta el domingo y luego semanas completas; la pausa no se cobra', JSON.stringify(fin))
+    ok(await generar(dia(6)) === 0 && await generar(dia(13)) === 1, 'después sigue la semana normal del lunes, sin duplicar')
+  })
+  await caso(async ({ renta, dia, vigentes }) => {
+    const antes = await vigentes()
+    await q("select pausar_renta($1, 'x', $2)", [renta, dia(-12)])
+    const media = await vigentes()
+    await q('select reanudar_renta($1, $2)', [renta, dia(-12)])
+    ok(media.length === 4 && media.at(-1).fin === dia(-8) && JSON.stringify(await vigentes()) === JSON.stringify(antes),
+      'la semana en curso se queda completa, y reanudar el mismo día deja todo como estaba', JSON.stringify(media))
+    for (const desde of [dia(-4), dia(-14)]) {
+      await q("select pausar_renta($1, 'x', $2)", [renta, dia(-14)])
+      await q('select reanudar_renta($1, $2)', [renta, desde])
+    }
+    const dos = await vigentes()
+    ok(dos.reduce((a, c) => a + c.monto, 0) === antes.reduce((a, c) => a + c.monto, 0), 'pausar y reanudar varias veces no duplica ni pierde días', JSON.stringify(dos))
+  })
+  await caso(async ({ renta, dia, vigentes, generar, comoTarea }) => {
+    await comoTarea('delete from cargos where renta_id = $1 and periodo_inicio >= $2', [renta, dia(-21)])
+    await q("select pausar_renta($1, 'x', $2)", [renta, dia(-21)])
+    await generar(dia(6))
+    await q('select reanudar_renta($1, $2)', [renta, dia(0)])
+    const c = await vigentes()
+    ok(c.length === 3 && c[2].ini === dia(0) && c[2].monto === 7000, 'tras una pausa larga no se cobran las semanas que nunca se generaron', JSON.stringify(c))
+  })
+  await caso(async ({ renta, dia, vigentes, hoy }) => {
+    await q("select pausar_renta($1, 'x', $2)", [renta, dia(-14)])
+    const n = (await vigentes()).length
+    await q("select finalizar_renta($1, (select km_actual from vehiculos where id = $3), 'devuelto', $2)", [renta, hoy, id('v23')])
+    const v = await one('select estado from vehiculos where id = $1', [id('v23')])
+    ok((await vigentes()).length === n && v.estado === 'disponible', 'una renta en pausa se puede finalizar sin cobrar la pausa')
+  })
+  const falla = (sql, dias = []) => caso(async ({ renta, dia }) => (await intenta(() => q(sql, [renta, ...dias.map(dia)])))?.message ?? '')
+  ok(/motivo/.test(await falla("select pausar_renta($1, ' ')")) && /va del inicio/.test(await falla("select pausar_renta($1, 'x', $2)", [30]))
+    && /no está en pausa/.test(await falla('select reanudar_renta($1)')), 'pide motivo y fecha válida, y solo se reanuda lo que está en pausa')
 }
 
 console.log('\nLista negra')

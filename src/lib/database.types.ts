@@ -1185,6 +1185,7 @@ export type Database = {
       rentas: {
         Row: {
           actualizado_en: string
+          cobrar_desde: string | null
           conductor_id: string
           creada_por: string | null
           creado_en: string
@@ -1197,12 +1198,15 @@ export type Database = {
           id: string
           km_devolucion: number | null
           km_entrega: number
+          motivo_pausa: string | null
           notas: string
+          pausada_desde: string | null
           tarifa_semanal: number
           vehiculo_id: string
         }
         Insert: {
           actualizado_en?: string
+          cobrar_desde?: string | null
           conductor_id: string
           creada_por?: string | null
           creado_en?: string
@@ -1215,12 +1219,15 @@ export type Database = {
           id?: string
           km_devolucion?: number | null
           km_entrega: number
+          motivo_pausa?: string | null
           notas?: string
+          pausada_desde?: string | null
           tarifa_semanal: number
           vehiculo_id: string
         }
         Update: {
           actualizado_en?: string
+          cobrar_desde?: string | null
           conductor_id?: string
           creada_por?: string | null
           creado_en?: string
@@ -1233,7 +1240,9 @@ export type Database = {
           id?: string
           km_devolucion?: number | null
           km_entrega?: number
+          motivo_pausa?: string | null
           notas?: string
+          pausada_desde?: string | null
           tarifa_semanal?: number
           vehiculo_id?: string
         }
@@ -1759,9 +1768,17 @@ export type Database = {
         }
         Returns: string
       }
+      pausar_renta: {
+        Args: { p_desde?: string; p_motivo: string; p_renta_id: string }
+        Returns: undefined
+      }
       precios_compra: {
         Args: never
         Returns: { precio_compra: number | null; vehiculo_id: string }[]
+      }
+      reanudar_renta: {
+        Args: { p_desde?: string; p_renta_id: string }
+        Returns: undefined
       }
       registrar_incidente: {
         Args: { p_datos: Json; p_fotos?: Json; p_id: string }

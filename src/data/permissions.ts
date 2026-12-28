@@ -28,7 +28,7 @@ export const PERMISSIONS = [
   { key: 'conductores.editar', module: 'conductores', label: 'Editar', requires: ['conductores.ver'], hint: 'Alta y edición de conductores y sus documentos' },
   { key: 'conductores.lista_negra', module: 'conductores', label: 'Lista negra', requires: ['conductores.editar'], hint: 'Agregar o quitar a un conductor de la lista negra, con motivo (ya no se le puede rentar)' },
   { key: 'rentas.ver', module: 'rentas', label: 'Ver', requires: [], hint: 'Rentas activas e historial, con tarifa y depósito' },
-  { key: 'rentas.editar', module: 'rentas', label: 'Editar', requires: ['rentas.ver'], hint: 'Iniciar y finalizar rentas y resolver el depósito' },
+  { key: 'rentas.editar', module: 'rentas', label: 'Editar', requires: ['rentas.ver'], hint: 'Iniciar, pausar y finalizar rentas y resolver el depósito' },
   { key: 'rentas.tarifa', module: 'rentas', label: 'Cambiar tarifa', requires: ['rentas.editar'], hint: 'Cambiar tarifa semanal y depósito de una renta activa' },
   { key: 'cobranza.ver', module: 'cobranza', label: 'Ver', requires: [], hint: 'Cargos, pagos y saldos por conductor, por coche y totales' },
   { key: 'cobranza.editar', module: 'cobranza', label: 'Editar', requires: ['cobranza.ver'], hint: 'Registrar pagos y agregar cargos extra (las semanas de renta se cobran solas cada lunes)' },

@@ -149,6 +149,7 @@ export async function loadData(): Promise<Data> {
         startKm: r.km_entrega, endKm: r.km_devolucion ?? undefined, status: r.estado as Rental['status'],
         // Sin permiso para verlas: en 0 (las pantallas que las muestran piden rentas, cobranza o finanzas).
         weeklyRate: c?.tarifa_semanal ?? 0, deposit: c?.deposito ?? 0, depositStatus: (c?.deposito_estado ?? 'retenido') as Rental['depositStatus'],
+        paused: c?.pausada_desde && r.estado === 'activa' ? { since: c.pausada_desde, reason: c.motivo_pausa ?? '' } : undefined,
         notes: c?.notas, restricted: !c,
       }
     }),
